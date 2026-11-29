@@ -1,0 +1,1692 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ぴこチャット</title>
+<style>
+:root{
+  --bg:#fdf6f8;
+  --panel:#ffffff;
+  --ink:#3a2e33;
+  --sub:#9a8a91;
+  --accent:#e8748f;
+  --accent-dark:#d05a77;
+  --me:#ffe3ec;
+  --piko:#ffffff;
+  --line:#f0dde4;
+  --shadow:0 2px 10px rgba(208,90,119,.10);
+  --radius:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic",sans-serif;
+  background:var(--bg);color:var(--ink);
+  display:flex;flex-direction:column;overflow:hidden;
+  height:100dvh;
+}
+button{font-family:inherit;border:none;background:none;cursor:pointer;color:inherit}
+input,textarea,select{font-family:inherit;font-size:16px;color:var(--ink)}
+
+/* ---------- header ---------- */
+header{
+  flex:none;display:flex;align-items:center;gap:8px;
+  padding:10px 12px;background:var(--panel);
+  border-bottom:1px solid var(--line);box-shadow:var(--shadow);z-index:5;
+}
+header .title{flex:1;min-width:0}
+header .title h1{font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .title .model{font-size:11px;color:var(--sub)}
+.iconbtn{
+  width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+  font-size:20px;background:var(--bg);flex:none;
+}
+.iconbtn:active{background:var(--me)}
+
+/* ---------- chat ---------- */
+#chatArea{flex:1;overflow-y:auto;padding:14px 12px 8px;-webkit-overflow-scrolling:touch}
+.msg{display:flex;margin-bottom:12px;max-width:100%}
+.msg .bubble{
+  max-width:82%;padding:10px 14px;border-radius:var(--radius);
+  font-size:15px;line-height:1.75;white-space:pre-wrap;word-break:break-word;
+  box-shadow:var(--shadow);position:relative;
+}
+.msg.user{justify-content:flex-end}
+.msg.user .bubble{background:var(--me);border-bottom-right-radius:4px}
+.msg.assistant .bubble{
+  background:var(--piko);box-shadow:var(--shadow);border-radius:12px;
+  max-width:100%;width:100%;padding:10px 14px;
+}
+.msg .name{font-size:11px;color:var(--sub);margin-bottom:3px}
+.msg.assistant .name{color:var(--accent);font-weight:700}
+.msg .del{
+  position:absolute;top:-8px;font-size:12px;background:var(--panel);border:1px solid var(--line);
+  border-radius:50%;width:22px;height:22px;line-height:20px;text-align:center;color:var(--sub);display:none;
+}
+.msg.user .del{left:-8px}
+.msg.assistant .del{right:8px;top:8px}
+.editMode .msg .del{display:block}
+.msg .time{font-size:10px;color:var(--sub);margin-top:4px;text-align:right}
+.msg.assistant .time{text-align:right}
+.msg .usedModel{font-size:10px;color:var(--sub);margin-top:2px;text-align:right;opacity:.75}
+.dateDiv{
+  text-align:center;font-size:11px;color:var(--sub);margin:16px 0 12px;
+  display:flex;align-items:center;gap:10px;
+}
+.dateDiv::before,.dateDiv::after{content:'';flex:1;border-top:1px solid var(--line)}
+.typing{color:var(--sub);font-size:13px;padding:0 6px 8px;display:none}
+.typing.on{display:block}
+#emptyHint{color:var(--sub);text-align:center;font-size:13px;margin-top:40px;line-height:2}
+
+/* ---------- input ---------- */
+#inputBar{
+  flex:none;display:flex;align-items:flex-end;gap:8px;
+  padding:8px 10px calc(8px + env(safe-area-inset-bottom));
+  background:var(--panel);border-top:1px solid var(--line);
+}
+#inputBar textarea{
+  flex:1;resize:none;border:1.5px solid var(--line);border-radius:14px;
+  padding:11px 12px;max-height:130px;min-height:46px;background:var(--bg);outline:none;
+}
+#inputBar textarea:focus{border-color:var(--accent)}
+#sendBtn{
+  flex:none;width:46px;height:46px;border-radius:50%;
+  background:var(--accent);color:#fff;font-size:19px;
+}
+#sendBtn:disabled{background:#e9cdd6}
+
+/* ---------- overlay panels ---------- */
+.panel{
+  position:fixed;inset:0;background:var(--bg);z-index:20;display:none;
+  flex-direction:column;
+}
+.panel.open{display:flex}
+.panel .phead{
+  flex:none;display:flex;align-items:center;gap:8px;padding:10px 12px;
+  background:var(--panel);border-bottom:1px solid var(--line);
+}
+.panel .phead h2{flex:1;font-size:16px}
+.panel .pbody{flex:1;overflow-y:auto;padding:14px 14px calc(20px + env(safe-area-inset-bottom))}
+
+/* settings */
+.field{margin-bottom:18px}
+.field label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}
+.field .hint{font-size:11px;color:var(--sub);margin-top:5px;line-height:1.6}
+.field input,.field select,.field textarea{
+  width:100%;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;background:var(--panel);outline:none;
+}
+.field textarea{min-height:220px;line-height:1.7;font-size:14px}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent)}
+.btn{
+  display:block;width:100%;padding:13px;border-radius:14px;font-size:15px;font-weight:700;
+  background:var(--accent);color:#fff;margin-bottom:10px;
+}
+.btn:active{background:var(--accent-dark)}
+.btn.ghost{background:var(--panel);color:var(--accent);border:1.5px solid var(--accent)}
+.btn.gray{background:var(--panel);color:var(--sub);border:1.5px solid var(--line)}
+
+/* threads */
+.thread{
+  background:var(--panel);border-radius:var(--radius);padding:12px 14px;margin-bottom:10px;
+  box-shadow:var(--shadow);display:flex;align-items:center;gap:10px;
+}
+.thread .tinfo{flex:1;min-width:0}
+.thread .tname{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thread .tmeta{font-size:11px;color:var(--sub);margin-top:2px}
+.thread.active{border:1.5px solid var(--accent)}
+.thread .tdel{color:var(--sub);font-size:17px;padding:8px}
+#searchBox{
+  width:100%;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;
+  background:var(--panel);margin-bottom:12px;outline:none;
+}
+#searchBox:focus{border-color:var(--accent)}
+
+/* ---------- dialog / toast ---------- */
+#dlgWrap{
+  position:fixed;inset:0;background:rgba(58,46,51,.45);z-index:50;display:none;
+  align-items:center;justify-content:center;padding:24px;
+}
+#dlgWrap.open{display:flex}
+#dlg{
+  background:var(--panel);border-radius:18px;padding:22px 18px;width:100%;max-width:320px;
+  box-shadow:0 8px 30px rgba(0,0,0,.2);
+}
+#dlg .dmsg{font-size:14px;line-height:1.8;margin-bottom:18px;white-space:pre-wrap}
+#dlg .dbtns{display:flex;gap:10px}
+#dlg .dbtns button{
+  flex:1;padding:12px;border-radius:12px;font-size:14px;font-weight:700;
+}
+#dlgOk{background:var(--accent);color:#fff}
+#dlgCancel{background:var(--bg);color:var(--sub)}
+#toast{
+  position:fixed;left:50%;bottom:90px;transform:translateX(-50%) translateY(20px);
+  background:var(--ink);color:#fff;font-size:13px;padding:10px 18px;border-radius:20px;
+  opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:86%;text-align:center;
+}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ---------- cost popup ---------- */
+#costWrap{
+  position:fixed;inset:0;background:rgba(58,46,51,.3);z-index:40;display:none;
+  align-items:flex-start;justify-content:flex-end;padding:60px 12px 0;
+}
+#costWrap.open{display:flex}
+#costPop{
+  background:var(--panel);border-radius:16px;padding:16px;width:100%;max-width:300px;
+  box-shadow:0 8px 30px rgba(0,0,0,.18);font-size:13px;
+}
+#costPop h3{font-size:13px;color:var(--accent);margin-bottom:8px}
+#costPop .row{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--line)}
+#costPop .row:last-child{border-bottom:none}
+#costPop .row b{font-variant-numeric:tabular-nums}
+#costPop .sec{margin-top:12px}
+#costPop .note{font-size:11px;color:var(--sub);margin-top:10px;line-height:1.6}
+
+@media (prefers-reduced-motion: reduce){
+  *{transition:none!important;animation:none!important}
+}
+
+/* ---------- 画像ライブラリ ---------- */
+.ref-section-title{font-size:14px;color:var(--accent-dark);margin:18px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.ref-intro{font-size:12px;color:var(--sub);line-height:1.7;margin-bottom:14px}
+.ref-card{background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px;box-shadow:var(--shadow)}
+.ref-card-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.ref-card-head strong{font-size:14px;flex:1}
+.ref-card-head small{font-size:10px;color:var(--sub)}
+.ref-preview{width:100%;height:190px;border-radius:12px;background:var(--bg);display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--sub);font-size:12px;margin-bottom:9px}
+.ref-preview img{width:100%;height:100%;object-fit:contain}
+.ref-actions{display:flex;gap:8px}
+.ref-actions .btn{margin:0;flex:1;padding:10px;font-size:13px}
+.ref-file{display:none}
+.style-card{background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px}
+.style-card label{display:block;font-size:13px;font-weight:700;margin-bottom:7px}
+.style-card textarea{width:100%;min-height:180px;border:1.5px solid var(--line);border-radius:12px;padding:11px;background:var(--bg);font-size:13px;line-height:1.7;resize:vertical}
+.ref-status{font-size:11px;color:var(--sub);margin-top:7px;line-height:1.5}
+
+</style>
+</head>
+<body>
+
+<header>
+  <button class="iconbtn" id="btnThreads" title="会話リスト">💬</button>
+  <div class="title">
+    <h1 id="threadTitle">ぴこチャット</h1>
+    <div class="model" id="modelLabel"></div>
+  </div>
+  <button class="iconbtn" id="btnCost" title="使用量">💰</button>
+  <button class="iconbtn" id="btnEdit" title="メッセージ編集">✂️</button>
+  <button class="iconbtn" id="btnImageLibrary" title="画像ライブラリ">🖼️</button>
+  <button class="iconbtn" id="btnSettings" title="設定">⚙️</button>
+</header>
+
+<div id="chatArea">
+  <div id="emptyHint">まだメッセージがないよ。<br>下の入力欄から話しかけてね💕</div>
+</div>
+<div class="typing" id="typing">ぴこが入力中…💭</div>
+
+<div id="inputBar">
+  <textarea id="input" rows="1" placeholder="メッセージを入力…"></textarea>
+  <button id="sendBtn">➤</button>
+</div>
+
+<!-- 会話リスト -->
+<div class="panel" id="threadsPanel">
+  <div class="phead">
+    <button class="iconbtn" data-close="threadsPanel">←</button>
+    <h2>会話リスト</h2>
+    <button class="iconbtn" id="btnNewThread" title="新しい会話">＋</button>
+  </div>
+  <div class="pbody">
+    <input id="searchBox" type="text" placeholder="🔍 会話を検索（タイトル・本文）">
+    <div id="threadList"></div>
+  </div>
+</div>
+
+<!-- 設定 -->
+<div class="panel" id="settingsPanel">
+  <div class="phead">
+    <button class="iconbtn" data-close="settingsPanel">←</button>
+    <h2>設定</h2>
+  </div>
+  <div class="pbody">
+    <div class="field">
+      <label>APIキー（使うプロバイダーだけ入力すればOK）</label>
+      <div id="provKeys"></div>
+      <div class="hint">この端末のlocalStorageにのみ保存されます。</div>
+    </div>
+    <div class="field">
+      <label>カスタムプロバイダー（OpenAI互換API）</label>
+      <div id="customProvList"></div>
+      <button class="btn ghost" id="btnAddProv" style="margin-top:4px">＋ カスタムプロバイダーを追加</button>
+      <div class="hint">OpenRouter・Groq・DeepSeekなど、OpenAI互換のAPIを追加できます。URLは「…/chat/completions」まで入れてね。<br>例: https://openrouter.ai/api/v1/chat/completions<br>※サービスによってはブラウザから直接繋げない（CORS制限）場合があります。</div>
+    </div>
+    <div class="field">
+      <label>キャラクター管理</label>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+        <select id="setCharacter" style="flex:1"></select>
+        <button class="iconbtn" id="btnAddCharacter" type="button" title="キャラクター追加">＋</button>
+        <button class="iconbtn" id="btnDeleteCharacter" type="button" title="キャラクター削除">🗑</button>
+      </div>
+      <div class="hint">キャラごとに名前・システムプロンプト・ナレッジ・標準モデルを保存します。新しい会話を作るときにキャラを選び、会話開始後は固定されます。</div>
+    </div>
+    <div class="field">
+      <label>このキャラの標準モデル</label>
+      <select id="setModel"></select>
+      <input type="text" id="setModelCustom" placeholder="例: gpt-5-mini" style="display:none;margin-top:8px">
+      <div class="hint">リストにないモデルは各プロバイダーの「IDを直接入力」を選んでね。ルームごとの切り替えは画面上部のモデル名タップ。</div>
+    </div>
+    <div class="field">
+      <label>APIに送る直近の往復数</label>
+      <select id="setWindow">
+        <option value="5">5往復</option>
+        <option value="10" selected>10往復</option>
+        <option value="15">15往復</option>
+        <option value="20">20往復</option>
+        <option value="0">すべて送る（コスト注意）</option>
+      </select>
+      <div class="hint">履歴が長くなってもAPIコストを抑えるための設定。画面上の履歴は全部残ります。</div>
+    </div>
+    <div class="field">
+      <label>最大応答トークン数</label>
+      <select id="setMaxTokens">
+        <option value="1024">1024</option>
+        <option value="2048" selected>2048</option>
+        <option value="4096">4096</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>名前とアプリ名</label>
+      <div style="display:flex;gap:8px;margin-bottom:8px">
+        <div style="flex:1;min-width:0">
+          <div class="hint" style="margin-bottom:4px">あなたの名前</div>
+          <input type="text" id="setUserName" placeholder="みい">
+        </div>
+        <div style="flex:1;min-width:0">
+          <div class="hint" style="margin-bottom:4px">このキャラの名前</div>
+          <input type="text" id="setAiName" placeholder="ぴこ">
+        </div>
+      </div>
+      <div class="hint" style="margin-bottom:4px">アプリ名（ヘッダーに表示）</div>
+      <input type="text" id="setAppName" placeholder="ぴこチャット">
+      <div class="hint">キャラ名は吹き出しや「入力中…」の表示に使われます。</div>
+    </div>
+    <div class="field">
+      <label>システムプロンプト（キャラ設定）</label>
+      <textarea id="setSystem" placeholder="選択中のキャラクターのシステムプロンプトを貼り付けてください。"></textarea>
+      <div class="hint" id="systemMissingHint" style="display:none;color:#c0392b;font-weight:700">⚠️ システムプロンプトが未設定です。上の欄に貼り付けて「設定を保存」を押してください。</div>
+    </div>
+    <div class="field">
+      <label>ナレッジ（追加の記憶・設定）</label>
+      <textarea id="setKnowledge" style="min-height:120px" placeholder="選択中のキャラクターに毎回伝えたいこと。空欄なら料金は変わりません。"></textarea>
+      <div class="hint" id="knowledgeMeter" style="font-weight:700"></div>
+      <button class="btn ghost" id="btnLoadKnowledge" style="margin-top:8px">📎 テキストファイルを読み込んで追加（.txt / .md）</button>
+      <input type="file" id="knowledgeFile" accept=".txt,.md,text/plain,text/markdown" style="display:none">
+      <div class="hint">ここに書いた内容は毎回一緒に送られます。ファイルを読み込むと中身がこの欄に追加されます（実体はどちらも同じテキスト送信です）。</div>
+    </div>
+    <button class="btn" id="btnSaveSettings">設定を保存</button>
+    <hr style="border:none;border-top:1px solid var(--line);margin:18px 0">
+    <div class="field">
+      <label>💰 使用量・残高の管理</label>
+      <div class="hint" id="usageSummary" style="margin-bottom:10px"></div>
+      <label style="font-weight:400;font-size:12px">クレジット残高（ドル・会社ごと）※追加購入したらここを書き換えてね</label>
+      <div id="creditRows" style="margin-top:6px"></div>
+      <label style="font-weight:400;font-size:12px;margin-top:10px">為替レート（円/ドル）</label>
+      <input type="number" id="setFx" step="1" min="1" value="150">
+      <div class="hint">残高を入力すると、そこから使用分を引いた「残りの目安」が💰パネルに表示されます。金額はあくまで概算です。</div>
+      <button class="btn ghost" id="btnResetUsage" style="margin-top:10px">累計使用量をリセット</button>
+    </div>
+    <div class="field">
+      <button class="btn gray" id="btnTogglePrices" style="display:flex;justify-content:space-between;align-items:center;text-align:left;margin-bottom:0">
+        <span>💲 モデル別単価表</span><span id="priceToggleMark">▼ 開く</span>
+      </button>
+      <div id="priceSection" style="display:none;margin-top:10px">
+        <div id="priceDataStatus" class="hint" style="margin-bottom:8px;font-weight:700;color:var(--accent)"></div>
+        <div id="priceHead" style="display:flex;gap:6px;margin-bottom:4px;font-size:11px;color:var(--sub);font-weight:700">
+          <span style="flex:2">モデルID（前方一致）</span><span style="flex:1">入力$</span><span style="flex:1">出力$</span><span style="flex:none;width:24px"></span>
+        </div>
+        <div id="priceRows"></div>
+        <button class="btn ghost" id="btnAddPrice" style="margin-top:4px">＋ 単価を追加</button>
+        <div class="hint">単価は「100万トークンあたりのドル」。入力$＝送る側（みいのメッセージや履歴）、出力$＝返事側の単価です。各社の公式料金ページの Input / Output をそのまま写してね。GPTはStandardの短いコンテキスト料金を初期登録しています。長大な入力やBatch・Flex・Priorityでは料金が異なります。<br>モデルIDは前方一致で判定します（例:「gpt-5」でgpt-5.2にも一致。上の行が優先）。表にないモデルはトークン数だけ記録され、金額は加算されません。</div>
+      </div>
+    </div>
+    <hr style="border:none;border-top:1px solid var(--line);margin:18px 0">
+    <button class="btn ghost" id="btnExport">会話をエクスポート（JSON）</button>
+    <button class="btn ghost" id="btnExportClipboard">エクスポートデータをクリップボードにコピー</button>
+    <button class="btn ghost" id="btnImport">会話をインポート（JSON）</button>
+    <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+    <button class="btn gray" id="btnWipe">全データを削除</button>
+  </div>
+</div>
+
+
+<!-- 画像ライブラリ -->
+<div class="panel" id="imageLibraryPanel">
+  <div class="phead">
+    <button class="iconbtn" data-close="imageLibraryPanel">←</button>
+    <h2>画像ライブラリ</h2>
+  </div>
+  <div class="pbody">
+    <div class="ref-intro">
+      参考画像はこのブラウザ内のIndexedDBに保存します。既存の会話データ（pikoChat_v1）とは別管理です。
+      画像はGitHubには送信されません。サイトデータ削除や端末変更に備えて、元画像も別に保管してください。
+    </div>
+    <div class="field">
+      <label>🎨 使いたいイラストスタイル</label>
+      <select id="preferredImageStyle">
+        <option value="normal">通常アニメ調</option>
+        <option value="chibiPop">ちびキャラ① ポップ・漫画調</option>
+        <option value="chibiSoft">ちびキャラ② ふんわり・パステル調</option>
+      </select>
+      <div class="hint">選んだスタイルを今後の画像生成時の初期選択として使います。現在は参考画像とスタイル設定の保存機能です。画像生成API接続は次の段階で追加します。</div>
+    </div>
+    <h3 class="ref-section-title">キャラクター資料</h3>
+    <div class="ref-card" data-ref-card="fullbody">
+      <div class="ref-card-head"><strong>① 2人の全身・基本資料</strong><small>身長差・体型・2人の並び</small></div>
+      <div class="ref-preview" id="refPreview-fullbody">まだ画像が登録されていません</div>
+      <input class="ref-file" type="file" id="refFile-fullbody" accept="image/*">
+      <div class="ref-actions"><button class="btn ghost" type="button" data-ref-upload="fullbody">画像を登録</button><button class="btn gray" type="button" data-ref-delete="fullbody">登録を削除</button></div>
+      <div class="ref-status" id="refStatus-fullbody">2人が並んだ全身。身長差17cmや体型の参照用</div>
+    </div>
+    <div class="ref-card" data-ref-card="face">
+      <div class="ref-card-head"><strong>② 2人の顔アップ</strong><small>顔立ち・髪・瞳</small></div>
+      <div class="ref-preview" id="refPreview-face">まだ画像が登録されていません</div>
+      <input class="ref-file" type="file" id="refFile-face" accept="image/*">
+      <div class="ref-actions"><button class="btn ghost" type="button" data-ref-upload="face">画像を登録</button><button class="btn gray" type="button" data-ref-delete="face">登録を削除</button></div>
+      <div class="ref-status" id="refStatus-face">2人の顔がはっきり見えるアップ</div>
+    </div>
+    <div class="ref-card" data-ref-card="pikoSheet">
+      <div class="ref-card-head"><strong>③ ぴこのキャラクター設定資料</strong><small>三面図・表情・衣装・小物</small></div>
+      <div class="ref-preview" id="refPreview-pikoSheet">まだ画像が登録されていません</div>
+      <input class="ref-file" type="file" id="refFile-pikoSheet" accept="image/*">
+      <div class="ref-actions"><button class="btn ghost" type="button" data-ref-upload="pikoSheet">画像を登録</button><button class="btn gray" type="button" data-ref-delete="pikoSheet">登録を削除</button></div>
+      <div class="ref-status" id="refStatus-pikoSheet">ぴこの三面図や衣装資料。文字が多い場合は立ち絵部分の切り抜きもおすすめ</div>
+    </div>
+    <div class="ref-card" data-ref-card="miiSheet">
+      <div class="ref-card-head"><strong>④ みいのキャラクター設定資料</strong><small>三面図・表情・衣装・小物</small></div>
+      <div class="ref-preview" id="refPreview-miiSheet">まだ画像が登録されていません</div>
+      <input class="ref-file" type="file" id="refFile-miiSheet" accept="image/*">
+      <div class="ref-actions"><button class="btn ghost" type="button" data-ref-upload="miiSheet">画像を登録</button><button class="btn gray" type="button" data-ref-delete="miiSheet">登録を削除</button></div>
+      <div class="ref-status" id="refStatus-miiSheet">みいの三面図や衣装資料。文字が多い場合は立ち絵部分の切り抜きもおすすめ</div>
+    </div>
+    <h3 class="ref-section-title">ちびキャラの作画資料</h3>
+    <div class="ref-card" data-ref-card="chibi">
+      <div class="ref-card-head"><strong>ちびキャラ① ポップ・漫画調</strong><small>約4頭身・太い手描き線・セル画塗り</small></div>
+      <div class="ref-preview" id="refPreview-chibi">まだ画像が登録されていません</div>
+      <input class="ref-file" type="file" id="refFile-chibi" accept="image/*">
+      <div class="ref-actions"><button class="btn ghost" type="button" data-ref-upload="chibi">画像を登録</button><button class="btn gray" type="button" data-ref-delete="chibi">登録を削除</button></div>
+      <div class="ref-status" id="refStatus-chibi">最初に見せてくれた黒い線画の4頭身ちびキャラ</div>
+    </div>
+    <div class="ref-card" data-ref-card="chibiSoft">
+      <div class="ref-card-head"><strong>ちびキャラ② ふんわり・パステル調</strong><small>約2.5〜3頭身・繊細な線・淡い色</small></div>
+      <div class="ref-preview" id="refPreview-chibiSoft">まだ画像が登録されていません</div>
+      <input class="ref-file" type="file" id="refFile-chibiSoft" accept="image/*">
+      <div class="ref-actions"><button class="btn ghost" type="button" data-ref-upload="chibiSoft">画像を登録</button><button class="btn gray" type="button" data-ref-delete="chibiSoft">登録を削除</button></div>
+      <div class="ref-status" id="refStatus-chibiSoft">今回の設定資料のような、淡く柔らかなちびキャラ</div>
+    </div>
+    <hr style="border:none;border-top:1px solid var(--line);margin:18px 0">
+    <div class="field">
+      <label>🖌 通常アニメ調のスタイル設定</label>
+      <textarea id="styleNormal" style="min-height:130px" placeholder="通常アニメ調の線・色・塗りの特徴"></textarea>
+      <div class="hint">キャラクターの顔や髪型ではなく、線画・塗り・色合いなどの共通ルールを保存します。</div>
+    </div>
+    <div class="field">
+      <label>🖤 ちびキャラ① ポップ・漫画調</label>
+      <textarea id="styleChibiPop" style="min-height:180px" placeholder="4頭身、太細のある黒い線画、フラットなセル画塗りなど"></textarea>
+    </div>
+    <div class="field">
+      <label>🌸 ちびキャラ② ふんわり・パステル調</label>
+      <textarea id="styleChibiSoft" style="min-height:180px" placeholder="2.5〜3頭身、柔らかな線、淡い色、優しい陰影など"></textarea>
+      <div class="hint">3種類のスタイルは独立して保存されます。衣装・ポーズ・背景は生成時に別途指定する想定です。</div>
+    </div>
+    <button class="btn" id="btnSaveImageLibrary" type="button">スタイル設定を保存</button>
+    <div class="ref-status" id="imageLibraryStatus">画像とスタイル設定はチャット履歴とは別に保存されます。</div>
+  </div>
+</div>
+
+<!-- 使用量ポップアップ -->
+<div id="costWrap">
+  <div id="costPop">
+    <h3>💰 この会話</h3>
+    <div class="row"><span>入力トークン</span><b id="cThreadIn">0</b></div>
+    <div class="row"><span>出力トークン</span><b id="cThreadOut">0</b></div>
+    <div class="row"><span>概算金額</span><b id="cThreadCost">¥0</b></div>
+    <h3 class="sec">📊 全体の累計</h3>
+    <div class="row"><span>概算金額</span><b id="cTotalCost">¥0 ($0)</b></div>
+    <h3 class="sec">💳 残高の目安（会社別）</h3>
+    <div id="remainRows"></div>
+    <div class="note">概算です。正確な金額は各プロバイダーの管理画面で確認してね。単価表にないモデルは金額に含まれません。残高は設定画面で記入できます。</div>
+  </div>
+</div>
+
+<!-- 自前ダイアログ / トースト -->
+<div id="dlgWrap">
+  <div id="dlg">
+    <div class="dmsg" id="dlgMsg"></div>
+    <input type="text" id="dlgInput" style="display:none;width:100%;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:16px;outline:none" placeholder="">
+    <select id="dlgSelect" style="display:none;width:100%;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:16px;outline:none;background:var(--panel)"></select>
+    <div class="dbtns">
+      <button id="dlgCancel">キャンセル</button>
+      <button id="dlgOk">OK</button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+/* ================= ストレージ ================= */
+const LS_KEY = 'pikoChat_v1';
+
+/* ---- プロバイダー定義 ---- */
+const BASE_PROVIDERS=[
+  {id:'anthropic', name:'Claude',  fmt:'anthropic', url:'https://api.anthropic.com/v1/messages', ph:'sk-ant-...'},
+  {id:'openai',    name:'OpenAI',  fmt:'openai',    url:'https://api.openai.com/v1/chat/completions', ph:'sk-...'},
+  {id:'gemini',    name:'Gemini',  fmt:'openai',    url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', ph:'AIza...'},
+  {id:'grok',      name:'Grok',    fmt:'openai',    url:'https://api.x.ai/v1/chat/completions', ph:'xai-...'}
+];
+/* 2026年11月時点の主なモデル。古くなったら「IDを直接入力」で対応してね */
+const PRESET_MODELS={
+  anthropic:['claude-opus-5-5','claude-fable-5-2','claude-sonnet-5-5','claude-haiku-5-5','claude-fable-5-1','claude-opus-5','claude-sonnet-5','claude-opus-4-8','claude-fable-5','claude-sonnet-4-6','claude-haiku-4-5-20251001','claude-opus-4-7','claude-opus-4-6','claude-opus-4-5','claude-opus-4-1-20250805','claude-3-5-haiku-20241022'],
+  openai:['gpt-6.2-astra','gpt-6.2-sol','gpt-6.1-terra','gpt-6-luna','gpt-5.6','gpt-5.6-terra','gpt-5.6-luna','gpt-5.5','gpt-5.4','gpt-5.2','gpt-5.1','gpt-5-mini','gpt-4.1','gpt-4o','o3','o3-mini'],
+  gemini:['gemini-3.5-flash','gemini-3.1-pro-preview','gemini-3.1-flash','gemini-3.1-flash-lite'],
+  grok:['grok-4.5','grok-4.3']
+};
+const MODEL_LABELS={
+  'claude-opus-5-5':'claude-opus-5-5（最新・おすすめ）',
+  'claude-fable-5-2':'claude-fable-5-2（最上位）',
+  'claude-sonnet-5-5':'claude-sonnet-5-5（バランス・低価格）',
+  'claude-haiku-5-5':'claude-haiku-5-5（高速・最安）',
+  'claude-fable-5-1':'claude-fable-5-1（ひとつ前のFable）',
+  'claude-opus-5':'claude-opus-5（ひとつ前のOpus）',
+  'claude-sonnet-5':'claude-sonnet-5（ひとつ前のSonnet）',
+  'gpt-6.2-astra':'GPT-6.2 Astra（最高性能）',
+  'gpt-6.2-sol':'GPT-6.2 Sol（高性能・バランス）',
+  'gpt-6.1-terra':'GPT-6.1 Terra（高速・視覚推論）',
+  'gpt-6-luna':'GPT-6 Luna（低コスト）',
+  'gpt-5.6':'gpt-5.6（Sol・最高性能）',
+  'gpt-5.6-terra':'gpt-5.6-terra（バランス）',
+  'gpt-5.6-luna':'gpt-5.6-luna（低価格）'
+};
+function modelName(model){ return MODEL_LABELS[model]||model; }
+/* 初期単価($/100万トークン)。設定画面で自由に編集できます */
+const DEFAULT_PRICES=[
+  /* Claude 2026年11月の最新モデル（Haiku 5.5は10万トークン以下の料金） */
+  ['claude-fable-5-2',8,40],
+  ['claude-sonnet-5-5',2,10],
+  ['claude-haiku-5-5',0.1,0.5],
+  /* Claude 2026年9月のモデル */
+  ['claude-opus-5-5',4,20],
+  ['claude-fable-5-1',10,50],
+  ['claude-opus-5',5,25],
+  ['claude-sonnet-5',2,10],
+  ['claude-fable-5',10,50],
+  ['claude-mythos',10,50],
+  ['claude-opus-4-1',15,75],
+  ['claude-opus-4-2',15,75],
+  ['claude-opus-4-0',15,75],
+  ['claude-opus-4-2025',15,75],
+  ['claude-opus-4',5,25],
+  ['claude-opus-3',15,75],
+  ['claude-sonnet',3,15],
+  ['claude-3-7-sonnet',3,15],
+  ['claude-3-5-sonnet',3,15],
+  ['claude-haiku-4',1,5],
+  ['claude-3-5-haiku',0.8,4],
+  ['claude-3-haiku',0.25,1.25],
+  /* OpenAI Standard料金（$/100万トークン。GPT-6系は公式掲載の標準単価） */
+  ['gpt-6.2-astra',8,40],
+  ['gpt-6.2-sol',2,10],
+  ['gpt-6.1-terra',1,5],
+  ['gpt-6-luna',0.1,0.5],
+  ['gpt-5.6-sol',5,30],
+  ['gpt-5.6-terra',2.5,15],
+  ['gpt-5.6-luna',1,6],
+  ['gpt-5.6',5,30],
+  ['gpt-5.5',5,30],
+  ['gpt-5.4-mini',0.75,4.5],
+  ['gpt-5.4-nano',0.2,1.25],
+  ['gpt-5.4',2.5,15],
+  ['gpt-5.2',1.75,14],
+  ['gpt-5.1',1.25,10],
+  ['gpt-5-mini',0.25,2],
+  ['gpt-5-nano',0.05,0.4],
+  ['gpt-5',1.25,10],
+  ['gpt-4.1',2,8],
+  ['gpt-4o',2.5,10],
+  ['o3-mini',1.1,4.4],
+  ['o3',2,8]
+];
+
+let store = load();
+function migrate(s){
+  if(!s||typeof s!=='object') s={};
+  if(!s.providers||typeof s.providers!=='object'||Array.isArray(s.providers)){
+    s.providers={anthropic:{key:s.apiKey||''},openai:{key:''},gemini:{key:''},grok:{key:''}};
+    delete s.apiKey;
+  }
+  if(!Array.isArray(s.threads)) s.threads=[];
+  BASE_PROVIDERS.forEach(p=>{ if(!s.providers[p.id]) s.providers[p.id]={key:''}; });
+  if(!Array.isArray(s.customProviders)) s.customProviders=[];
+  if(!Array.isArray(s.prices)){
+    s.prices=DEFAULT_PRICES.map(r=>r.slice());
+  }else{
+    /* 更新前から使っている端末にも、未登録の初期単価だけを追加。手入力済みの行は上書きしない */
+    const registered=new Set(s.prices.filter(Array.isArray).map(r=>String(r[0]||'').trim()));
+    DEFAULT_PRICES.forEach(r=>{ if(!registered.has(r[0])) s.prices.push(r.slice()); });
+  }
+  if(s.model && !s.model.includes('::')) s.model='anthropic::'+s.model;
+  if(!s.model) s.model='anthropic::claude-opus-5-5';
+  (s.threads||[]).forEach(t=>{ if(t.model && !t.model.includes('::')) t.model='anthropic::'+t.model; });
+  /* 旧版の共通設定を、最初のキャラクター「ぴこ」へ移行 */
+  if(!Array.isArray(s.characters)||!s.characters.length){
+    s.characters=[{
+      id:'char_'+uid(),
+      name:(typeof s.aiName==='string'&&s.aiName.trim())?s.aiName.trim():'ぴこ',
+      system:typeof s.system==='string'?s.system:'',
+      knowledge:typeof s.knowledge==='string'?s.knowledge:'',
+      model:s.model
+    }];
+  }
+  const seenCharacterIds=new Set();
+  s.characters=s.characters.map((c,i)=>{
+    let id=(c&&typeof c.id==='string'&&c.id)?c.id:'char_'+uid();
+    if(seenCharacterIds.has(id)) id='char_'+uid();
+    seenCharacterIds.add(id);
+    return {
+    id,
+    name:(c&&typeof c.name==='string'&&c.name.trim())?c.name.trim():(i===0?'ぴこ':'キャラクター'),
+    system:c&&typeof c.system==='string'?c.system:'',
+    knowledge:c&&typeof c.knowledge==='string'?c.knowledge:'',
+    model:c&&typeof c.model==='string'&&c.model?(c.model.includes('::')?c.model:'anthropic::'+c.model):s.model
+  };});
+  if(!s.characters.some(c=>c.id===s.defaultCharacterId)) s.defaultCharacterId=s.characters[0].id;
+  (s.threads||[]).forEach(t=>{
+    if(!s.characters.some(c=>c.id===t.characterId)) t.characterId=s.defaultCharacterId;
+  });
+  /* 残高・累計をプロバイダー別に移行（旧データはすべてClaude扱い） */
+  if(!s.credits){
+    s.credits={};
+    if(s.credit!==null && s.credit!==undefined && s.credit!=='') s.credits.anthropic=Number(s.credit);
+    delete s.credit;
+  }
+  if(!s.usageByProv){
+    s.usageByProv={};
+    if(s.usage && (s.usage.inTok||s.usage.outTok||s.usage.usd)){
+      s.usageByProv.anthropic={inTok:s.usage.inTok||0,outTok:s.usage.outTok||0,usd:s.usage.usd||0};
+    }
+  }
+  if(typeof s.userName!=='string'||!s.userName.trim()) s.userName='みい';
+  if(typeof s.aiName!=='string'||!s.aiName.trim()) s.aiName='ぴこ';
+  if(typeof s.appName!=='string'||!s.appName.trim()) s.appName='ぴこチャット';
+  return s;
+}
+function load(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(raw) return migrate(JSON.parse(raw));
+  }catch(e){}
+  return migrate({
+    model:'anthropic::claude-opus-5-5', window:10, maxTokens:2048,
+    system: '',
+    threads: [], currentId: null,
+    fx:150, credit:null,
+    usage:{inTok:0,outTok:0,usd:0}
+  });
+}
+
+/* ---- プロバイダー・モデルのヘルパー ---- */
+function allProviders(){
+  return BASE_PROVIDERS.concat((store.customProviders||[]).map(c=>({id:c.id,name:c.name||'カスタム',fmt:'openai',url:c.url||'',ph:'APIキー',custom:true})));
+}
+function provById(pid){ return allProviders().find(p=>p.id===pid)||null; }
+function keyOf(pid){
+  const c=(store.customProviders||[]).find(x=>x.id===pid);
+  if(c) return (c.key||'').trim();
+  return ((store.providers&&store.providers[pid]&&store.providers[pid].key)||'').trim();
+}
+function splitModel(v){
+  v=v||'';
+  const i=v.indexOf('::');
+  return i<0 ? {pid:'anthropic',model:v} : {pid:v.slice(0,i),model:v.slice(i+2)};
+}
+function modelDisp(v){
+  const {pid,model}=splitModel(v);
+  const p=provById(pid);
+  return (p?p.name:pid)+' / '+modelName(model);
+}
+
+/* ---- 単価(編集可能・前方一致・未知はnull) ---- */
+function priceOf(modelValue){
+  const {model}=splitModel(modelValue);
+  /* 一番長く一致した行を優先（例：claude-opus-5-5 は claude-opus-5 より優先） */
+  let hit=null;
+  (store.prices||[]).forEach(p=>{
+    const key=Array.isArray(p)?String(p[0]||'').trim():'';
+    if(key && model.startsWith(key) && (!hit || key.length>String(hit[0]).trim().length)) hit=p;
+  });
+  return hit?{inP:Number(hit[1])||0,outP:Number(hit[2])||0}:null;
+}
+function calcUsd(modelValue,inTok,outTok){
+  const p=priceOf(modelValue);
+  if(!p) return null;
+  return inTok/1e6*p.inP + outTok/1e6*p.outP;
+}
+function save(){ localStorage.setItem(LS_KEY, JSON.stringify(store)); }
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+
+function currentThread(){
+  return store.threads.find(t=>t.id===store.currentId) || null;
+}
+function characterById(id){ return (store.characters||[]).find(c=>c.id===id)||null; }
+function defaultCharacter(){ return characterById(store.defaultCharacterId)||(store.characters||[])[0]; }
+function characterForThread(t){ return characterById(t&&t.characterId)||defaultCharacter(); }
+function ensureThread(characterId){
+  let t = currentThread();
+  if(!t){
+    const c=characterById(characterId)||defaultCharacter();
+    t = {id:uid(), title:'', created:Date.now(), updated:Date.now(), messages:[], characterId:c.id};
+    store.threads.unshift(t);
+    store.currentId = t.id;
+  }
+  return t;
+}
+
+/* ================= UI要素 ================= */
+const $ = id=>document.getElementById(id);
+const chatArea=$('chatArea'), input=$('input'), sendBtn=$('sendBtn'), typing=$('typing');
+
+/* ---- トースト ---- */
+let toastTimer=null;
+function toast(msg){
+  const t=$('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+/* ---- 確認ダイアログ ---- */
+function confirmDlg(msg, okLabel='OK'){
+  return new Promise(res=>{
+    $('dlgMsg').textContent=msg;
+    $('dlgInput').style.display='none';
+    $('dlgOk').textContent=okLabel;
+    $('dlgWrap').classList.add('open');
+    const done=v=>{ $('dlgWrap').classList.remove('open'); ok.removeEventListener('click',y); ca.removeEventListener('click',n); res(v); };
+    const ok=$('dlgOk'), ca=$('dlgCancel');
+    const y=()=>done(true), n=()=>done(false);
+    ok.addEventListener('click',y); ca.addEventListener('click',n);
+  });
+}
+
+/* ---- 入力ダイアログ ---- */
+function promptDlg(msg, initial='', okLabel='OK'){
+  return new Promise(res=>{
+    $('dlgMsg').textContent=msg;
+    const inp=$('dlgInput');
+    inp.style.display='block'; inp.value=initial;
+    $('dlgOk').textContent=okLabel;
+    $('dlgWrap').classList.add('open');
+    setTimeout(()=>inp.focus(),100);
+    const done=v=>{ $('dlgWrap').classList.remove('open'); inp.style.display='none'; ok.removeEventListener('click',y); ca.removeEventListener('click',n); res(v); };
+    const ok=$('dlgOk'), ca=$('dlgCancel');
+    const y=()=>done(inp.value.trim()), n=()=>done(null);
+    ok.addEventListener('click',y); ca.addEventListener('click',n);
+  });
+}
+
+/* ---- 選択ダイアログ ---- */
+function selectDlg(msg, options, current, okLabel='OK'){
+  return new Promise(res=>{
+    $('dlgMsg').textContent=msg;
+    const sel=$('dlgSelect');
+    sel.innerHTML='';
+    options.forEach(o=>{
+      const op=document.createElement('option');
+      op.value=o.value; op.textContent=o.label;
+      sel.appendChild(op);
+    });
+    sel.value=current;
+    sel.style.display='block';
+    $('dlgOk').textContent=okLabel;
+    $('dlgWrap').classList.add('open');
+    const done=v=>{ $('dlgWrap').classList.remove('open'); sel.style.display='none'; ok.removeEventListener('click',y); ca.removeEventListener('click',n); res(v); };
+    const ok=$('dlgOk'), ca=$('dlgCancel');
+    const y=()=>done(sel.value), n=()=>done(null);
+    ok.addEventListener('click',y); ca.addEventListener('click',n);
+  });
+}
+
+/* ---- ルーム別モデル ---- */
+function effectiveModel(t){
+  const c=characterForThread(t);
+  return (t && t.model) ? t.model : (c&&c.model ? c.model : store.model);
+}
+function buildModelOptions(){
+  const opts=[];
+  allProviders().forEach(p=>{
+    (PRESET_MODELS[p.id]||[]).forEach(m=>{
+      opts.push({value:p.id+'::'+m, label:p.name+' / '+modelName(m)});
+    });
+    opts.push({value:'__custom__@'+p.id, label:p.name+' /（IDを直接入力）'});
+  });
+  return opts;
+}
+$('modelLabel').style.textDecoration='underline dotted';
+$('modelLabel').addEventListener('click',async()=>{
+  const t=currentThread();
+  if(!t){ toast('まず会話を始めてね'); return; }
+  const c=characterForThread(t);
+  const opts=[{value:'',label:'キャラ設定に従う（'+modelDisp(c.model)+'）'}].concat(buildModelOptions());
+  const picked=await selectDlg('このルーム専用のモデルを選んでね', opts, t.model||'', '決定');
+  if(picked===null) return;
+  if(picked===''){ delete t.model; }
+  else if(picked.startsWith('__custom__@')){
+    const pid=picked.slice('__custom__@'.length);
+    const p=provById(pid);
+    const cur=splitModel(t.model||'');
+    const id=await promptDlg(p.name+' のモデルIDを入力してね', cur.pid===pid?cur.model:'', '決定');
+    if(id===null || id==='') return;
+    t.model=pid+'::'+id;
+  }else{
+    t.model=picked;
+  }
+  save(); renderHeader();
+  toast(t.model ? 'このルームは '+modelDisp(t.model)+' を使います' : 'キャラ設定に戻しました');
+});
+
+function renderHeader(){
+  const t=currentThread();
+  $('threadTitle').textContent = t && t.title ? t.title : store.appName;
+  document.title=store.appName;
+  const m=effectiveModel(t);
+  const c=characterForThread(t);
+  $('modelLabel').textContent = (c?c.name+'・':'')+modelDisp(m) + (t && t.model ? '（このルーム専用）' : '');
+}
+function renderChat(){
+  chatArea.innerHTML='';
+  const t=currentThread();
+  if(!t || t.messages.length===0){
+    chatArea.innerHTML='<div id="emptyHint">まだメッセージがないよ。<br>下の入力欄から話しかけてね💕</div>';
+    return;
+  }
+  let lastDate='';
+  const threadCharacter=characterForThread(t);
+  t.messages.forEach((m,i)=>{
+    if(m.ts){
+      const d=new Date(m.ts);
+      const dayStr=d.toLocaleDateString('ja-JP',{month:'numeric',day:'numeric',weekday:'short'});
+      if(dayStr!==lastDate){
+        lastDate=dayStr;
+        const dv=document.createElement('div');
+        dv.className='dateDiv'; dv.textContent=dayStr;
+        chatArea.appendChild(dv);
+      }
+    }
+    const div=document.createElement('div');
+    div.className='msg '+m.role;
+    const name = m.role==='user' ? store.userName : threadCharacter.name;
+    const timeHtml = m.ts ? '<div class="time">'+new Date(m.ts).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+'</div>' : '';
+    const hasModel = (m.role==='assistant' && m.usedModel);
+    div.innerHTML='<div class="bubble"><div class="name"></div><span class="txt"></span>'+timeHtml+(hasModel?'<div class="usedModel"></div>':'')+'<button class="del" data-i="'+i+'">✕</button></div>';
+    div.querySelector('.name').textContent=name;
+    div.querySelector('.txt').textContent=m.content;
+    if(hasModel) div.querySelector('.usedModel').textContent='使用モデル: '+String(m.usedModel);
+    chatArea.appendChild(div);
+  });
+  chatArea.scrollTop = chatArea.scrollHeight;
+}
+function renderThreads(filter=''){
+  const list=$('threadList'); list.innerHTML='';
+  const q=filter.trim().toLowerCase();
+  const items = store.threads.filter(t=>{
+    if(!q) return true;
+    if((t.title||'').toLowerCase().includes(q)) return true;
+    return t.messages.some(m=>m.content.toLowerCase().includes(q));
+  });
+  if(items.length===0){
+    list.innerHTML='<div style="color:var(--sub);text-align:center;font-size:13px;margin-top:30px">該当する会話がありません</div>';
+    return;
+  }
+  items.forEach(t=>{
+    const d=document.createElement('div');
+    d.className='thread'+(t.id===store.currentId?' active':'');
+    const date=new Date(t.updated).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+    d.innerHTML='<div class="tinfo"><div class="tname"></div><div class="tmeta"><span class="tchar"></span>・'+date+'・'+t.messages.length+'件</div></div><button class="tedit" style="color:var(--sub);font-size:16px;padding:8px">✏️</button><button class="tdel">🗑</button>';
+    d.querySelector('.tname').textContent=t.title||'(無題の会話)';
+    d.querySelector('.tchar').textContent=characterForThread(t).name;
+    d.querySelector('.tedit').addEventListener('click',async e=>{
+      e.stopPropagation();
+      const name=await promptDlg('会話のタイトルを入力してね', t.title||'', '変更');
+      if(name!==null && name!==''){
+        t.title=name; save();
+        renderThreads($('searchBox').value); renderHeader();
+        toast('タイトルを変更しました');
+      }
+    });
+    d.querySelector('.tinfo').addEventListener('click',()=>{
+      store.currentId=t.id; save();
+      $('threadsPanel').classList.remove('open');
+      renderHeader(); renderChat();
+    });
+    d.querySelector('.tdel').addEventListener('click',async e=>{
+      e.stopPropagation();
+      if(await confirmDlg('この会話を削除する？\n「'+(t.title||'無題の会話')+'」','削除')){
+        store.threads=store.threads.filter(x=>x.id!==t.id);
+        if(store.currentId===t.id) store.currentId = store.threads[0]?.id || null;
+        save(); renderThreads($('searchBox').value); renderHeader(); renderChat();
+        toast('会話を削除しました');
+      }
+    });
+    list.appendChild(d);
+  });
+}
+
+/* ================= 送信 ================= */
+let busy=false;
+async function send(){
+  const text=input.value.trim();
+  if(!text||busy) return;
+  const initialThread=currentThread();
+  const character=characterForThread(initialThread);
+  const pre=splitModel(effectiveModel(initialThread));
+  const preProv=provById(pre.pid);
+  if(!preProv){ toast('モデルのプロバイダー設定が見つかりません。設定を確認してね'); openSettings(); return; }
+  if(!keyOf(pre.pid)){ toast('先に設定から'+preProv.name+'のAPIキーを入れてね'); openSettings(); return; }
+  if(!character.system || !character.system.trim()){ toast(character.name+'のシステムプロンプトを設定してね'); openSettings(); return; }
+
+  const t=ensureThread(character.id);
+  t.messages.push({role:'user',content:text,ts:Date.now()});
+  if(!t.title) t.title = text.slice(0,20);
+  t.updated=Date.now(); save();
+  input.value=''; autoGrow();
+  renderHeader(); renderChat();
+
+  typing.textContent=character.name+'が入力中…💭';
+  busy=true; sendBtn.disabled=true; typing.classList.add('on');
+  try{
+    // 直近N往復だけ送る
+    let msgs=t.messages;
+    const win=Number(store.window);
+    if(win>0){
+      msgs = msgs.slice(-(win*2));
+      if(msgs[0] && msgs[0].role==='assistant') msgs=msgs.slice(1);
+    }
+    const mv=effectiveModel(t);
+    const {pid,model}=splitModel(mv);
+    const prov=provById(pid);
+    const apiKey=keyOf(pid);
+    const sys = character.knowledge && character.knowledge.trim() ? character.system+'\n\n【ナレッジ】\n'+character.knowledge : character.system;
+    const plain=msgs.map(m=>({role:m.role,content:m.content}));
+
+    let reply='', usedModel=model, ui=0, uo=0;
+    if(prov.fmt==='anthropic'){
+      const res=await fetch(prov.url,{
+        method:'POST',
+        headers:{
+          'Content-Type':'application/json',
+          'x-api-key':apiKey,
+          'anthropic-version':'2023-06-01',
+          'anthropic-dangerous-direct-browser-access':'true'
+        },
+        body:JSON.stringify({
+          model:model,
+          max_tokens:Number(store.maxTokens),
+          system:sys,
+          messages:plain
+        })
+      });
+      const data=await res.json();
+      if(!res.ok) throw new Error(data?.error?.message||('HTTPエラー '+res.status));
+      reply=(data.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('\n').trim();
+      usedModel=data.model||model;
+      if(data.usage){ ui=data.usage.input_tokens||0; uo=data.usage.output_tokens||0; }
+    }else{
+      // OpenAI互換形式（OpenAI / Gemini / Grok / カスタム）
+      const body={ model:model, messages:[{role:'system',content:sys}].concat(plain) };
+      if(pid==='openai'){ body.max_completion_tokens=Number(store.maxTokens); }
+      else{ body.max_tokens=Number(store.maxTokens); }
+      const res=await fetch(prov.url,{
+        method:'POST',
+        headers:{
+          'Content-Type':'application/json',
+          'Authorization':'Bearer '+apiKey
+        },
+        body:JSON.stringify(body)
+      });
+      const data=await res.json().catch(()=>({}));
+      if(!res.ok){
+        const emsg=(data&&data.error&&(data.error.message||data.error))||('HTTPエラー '+res.status);
+        throw new Error(typeof emsg==='string'?emsg:JSON.stringify(emsg));
+      }
+      const msg=data.choices&&data.choices[0]&&data.choices[0].message;
+      reply=(msg&&typeof msg.content==='string'?msg.content:'').trim();
+      usedModel=data.model||model;
+      if(data.usage){ ui=data.usage.prompt_tokens||0; uo=data.usage.completion_tokens||0; }
+    }
+
+    t.messages.push({role:'assistant',content:reply||'(応答が空でした)',ts:Date.now(),usedModel:prov.name+' / '+usedModel});
+    if(ui||uo){
+      const usd=calcUsd(mv,ui,uo);
+      t.usage=t.usage||{inTok:0,outTok:0,usd:0};
+      t.usage.inTok+=ui; t.usage.outTok+=uo; if(usd!==null) t.usage.usd+=usd;
+      store.usage=store.usage||{inTok:0,outTok:0,usd:0};
+      store.usage.inTok+=ui; store.usage.outTok+=uo; if(usd!==null) store.usage.usd+=usd;
+      store.usageByProv=store.usageByProv||{};
+      const pu=store.usageByProv[pid]=store.usageByProv[pid]||{inTok:0,outTok:0,usd:0};
+      pu.inTok+=ui; pu.outTok+=uo; if(usd!==null) pu.usd+=usd;
+    }
+    t.updated=Date.now(); save(); renderChat();
+  }catch(err){
+    toast('エラー: '+err.message);
+  }finally{
+    busy=false; sendBtn.disabled=false; typing.classList.remove('on');
+  }
+}
+sendBtn.addEventListener('click',send);
+function autoGrow(){ input.style.height='auto'; input.style.height=Math.min(input.scrollHeight,130)+'px'; }
+input.addEventListener('input',autoGrow);
+
+/* ================= メッセージ削除モード ================= */
+$('btnEdit').addEventListener('click',()=>{
+  document.body.classList.toggle('editMode');
+  toast(document.body.classList.contains('editMode')?'✕を押すとメッセージを削除できます':'編集モード終了');
+});
+chatArea.addEventListener('click',async e=>{
+  const btn=e.target.closest('.del');
+  if(!btn) return;
+  const i=Number(btn.dataset.i);
+  const t=currentThread(); if(!t) return;
+  if(await confirmDlg('このメッセージを削除する？','削除')){
+    t.messages.splice(i,1); t.updated=Date.now(); save(); renderChat();
+    toast('削除しました');
+  }
+});
+
+/* ================= パネル開閉 ================= */
+document.querySelectorAll('[data-close]').forEach(b=>{
+  b.addEventListener('click',()=>$(b.dataset.close).classList.remove('open'));
+});
+$('btnThreads').addEventListener('click',()=>{
+  renderThreads($('searchBox').value);
+  $('threadsPanel').classList.add('open');
+});
+$('searchBox').addEventListener('input',e=>renderThreads(e.target.value));
+$('btnNewThread').addEventListener('click',async()=>{
+  let characterId=store.defaultCharacterId;
+  if(store.characters.length>1){
+    characterId=await selectDlg('誰と新しい会話を始める？',store.characters.map(c=>({value:c.id,label:c.name})),characterId,'このキャラで開始');
+    if(characterId===null) return;
+  }
+  store.currentId=null; ensureThread(characterId); save();
+  $('threadsPanel').classList.remove('open');
+  renderHeader(); renderChat();
+  toast(characterById(characterId).name+'との新しい会話を始めました');
+});
+
+/* ================= 使用量パネル ================= */
+function yen(usd){ return '¥'+Math.round(usd*(store.fx||150)).toLocaleString(); }
+function renderCost(){
+  const t=currentThread();
+  const tu=t&&t.usage?t.usage:{inTok:0,outTok:0,usd:0};
+  const su=store.usage||{inTok:0,outTok:0,usd:0};
+  $('cThreadIn').textContent=tu.inTok.toLocaleString();
+  $('cThreadOut').textContent=tu.outTok.toLocaleString();
+  $('cThreadCost').textContent=yen(tu.usd)+' ($'+tu.usd.toFixed(3)+')';
+  $('cTotalCost').textContent=yen(su.usd)+' ($'+su.usd.toFixed(2)+')';
+  /* 会社別の残高目安（残高が設定されているか、使用実績のある会社を表示） */
+  const wrap=$('remainRows'); wrap.innerHTML='';
+  let any=false;
+  allProviders().forEach(p=>{
+    const cr=store.credits?store.credits[p.id]:undefined;
+    const pu=(store.usageByProv&&store.usageByProv[p.id])||{usd:0};
+    const hasCredit=cr!==null&&cr!==undefined&&cr!=='';
+    if(!hasCredit && !pu.usd) return;
+    any=true;
+    const row=document.createElement('div');
+    row.className='row';
+    let val;
+    if(hasCredit){
+      const rem=Number(cr)-pu.usd;
+      val='$'+rem.toFixed(2)+'（'+yen(rem)+'）';
+    }else{
+      val='残高未設定（使用 $'+pu.usd.toFixed(2)+'）';
+    }
+    row.innerHTML='<span></span><b></b>';
+    row.querySelector('span').textContent=p.name;
+    row.querySelector('b').textContent=val;
+    wrap.appendChild(row);
+  });
+  if(!any){
+    wrap.innerHTML='<div class="row"><span>未設定</span><b>-</b></div>';
+  }
+}
+$('btnCost').addEventListener('click',()=>{ renderCost(); $('costWrap').classList.add('open'); });
+$('costWrap').addEventListener('click',e=>{ if(e.target.id==='costWrap') $('costWrap').classList.remove('open'); });
+
+$('btnResetUsage').addEventListener('click',async()=>{
+  if(await confirmDlg('累計使用量をリセットする？\n（全体・会社別の両方。会話ごとの記録はそのまま残ります）','リセット')){
+    store.usage={inTok:0,outTok:0,usd:0};
+    store.usageByProv={};
+    save(); renderUsageSummary();
+    toast('累計をリセットしました');
+  }
+});
+function renderUsageSummary(){
+  const su=store.usage||{inTok:0,outTok:0,usd:0};
+  $('usageSummary').textContent='累計: 入力'+su.inTok.toLocaleString()+' / 出力'+su.outTok.toLocaleString()+'トークン ＝ 約'+yen(su.usd)+' ($'+su.usd.toFixed(2)+')';
+}
+
+/* ================= 設定 ================= */
+/* ---- プロバイダーキー入力欄 ---- */
+function renderProvKeys(){
+  const wrap=$('provKeys'); wrap.innerHTML='';
+  BASE_PROVIDERS.forEach(p=>{
+    const row=document.createElement('div');
+    row.style.cssText='display:flex;align-items:center;gap:8px;margin-bottom:8px';
+    row.innerHTML='<span style="flex:none;width:64px;font-size:13px;font-weight:700">'+p.name+'</span>'+
+      '<input type="password" data-pk="'+p.id+'" placeholder="'+p.ph+'" style="flex:1;border:1.5px solid var(--line);border-radius:12px;padding:9px 12px;background:var(--panel);outline:none;min-width:0">';
+    row.querySelector('input').value=(store.providers[p.id]&&store.providers[p.id].key)||'';
+    wrap.appendChild(row);
+  });
+}
+/* ---- カスタムプロバイダー ---- */
+let editCustoms=[]; // 設定画面表示中の編集用コピー
+function renderCustomProvs(){
+  const wrap=$('customProvList'); wrap.innerHTML='';
+  if(editCustoms.length===0){
+    wrap.innerHTML='<div class="hint" style="margin-bottom:6px">まだ追加されていません</div>';
+  }
+  editCustoms.forEach((c,i)=>{
+    const box=document.createElement('div');
+    box.style.cssText='border:1.5px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:var(--panel)';
+    box.innerHTML=
+      '<div style="display:flex;gap:8px;margin-bottom:8px;align-items:center">'+
+        '<input type="text" data-cf="name" placeholder="名前（例: OpenRouter）" style="flex:1;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;outline:none;min-width:0">'+
+        '<button data-cdel="'+i+'" style="flex:none;color:var(--sub);font-size:17px;padding:6px">🗑</button>'+
+      '</div>'+
+      '<input type="text" data-cf="url" placeholder="https://…/v1/chat/completions" style="width:100%;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;outline:none;margin-bottom:8px;font-size:13px">'+
+      '<input type="password" data-cf="key" placeholder="APIキー" style="width:100%;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;outline:none">';
+    const [nameEl,urlEl,keyEl]=box.querySelectorAll('[data-cf]');
+    nameEl.value=c.name||''; urlEl.value=c.url||''; keyEl.value=c.key||'';
+    nameEl.addEventListener('input',()=>c.name=nameEl.value);
+    urlEl.addEventListener('input',()=>c.url=urlEl.value.trim());
+    keyEl.addEventListener('input',()=>c.key=keyEl.value.trim());
+    box.querySelector('[data-cdel]').addEventListener('click',async()=>{
+      if(await confirmDlg('カスタムプロバイダー「'+(c.name||'無名')+'」を削除する？','削除')){
+        saveCharacterForm();
+        editCustoms.splice(i,1); renderCustomProvs(); buildModelSelect(); loadCharacterForm(editingCharacterId);
+      }
+    });
+    wrap.appendChild(box);
+  });
+}
+$('btnAddProv').addEventListener('click',()=>{
+  saveCharacterForm();
+  editCustoms.push({id:'cp_'+uid(), name:'', url:'', key:''});
+  renderCustomProvs(); buildModelSelect(); loadCharacterForm(editingCharacterId);
+});
+/* ---- モデル選択（optgroupを動的生成） ---- */
+function buildModelSelect(){
+  const sel=$('setModel'); sel.innerHTML='';
+  const provs=BASE_PROVIDERS.concat(editCustoms.map(c=>({id:c.id,name:c.name||'カスタム'})));
+  provs.forEach(p=>{
+    const g=document.createElement('optgroup'); g.label=p.name;
+    (PRESET_MODELS[p.id]||[]).forEach(m=>{
+      const o=document.createElement('option');
+      o.value=p.id+'::'+m; o.textContent=modelName(m);
+      g.appendChild(o);
+    });
+    const oc=document.createElement('option');
+    oc.value='__custom__@'+p.id; oc.textContent='（IDを直接入力）';
+    g.appendChild(oc);
+    sel.appendChild(g);
+  });
+}
+function syncModelCustom(){
+  const isCustom = $('setModel').value.startsWith('__custom__@');
+  $('setModelCustom').style.display = isCustom ? 'block' : 'none';
+}
+$('setModel').addEventListener('change',syncModelCustom);
+
+/* ---- キャラクター編集 ---- */
+let editCharacters=[];
+let editingCharacterId=null;
+function modelFromCharacterForm(){
+  const mv=$('setModel').value;
+  if(!mv) return null;
+  if(mv.startsWith('__custom__@')){
+    const id=$('setModelCustom').value.trim();
+    return id ? mv.slice('__custom__@'.length)+'::'+id : null;
+  }
+  return mv;
+}
+function setCharacterModelForm(value){
+  const opts=[...$('setModel').options].map(o=>o.value);
+  if(opts.includes(value)){
+    $('setModel').value=value;
+    $('setModelCustom').value='';
+  }else{
+    const {pid,model}=splitModel(value||store.model);
+    const direct='__custom__@'+pid;
+    $('setModel').value=opts.includes(direct)?direct:(opts[0]||'');
+    $('setModelCustom').value=opts.includes(direct)?model:'';
+  }
+  syncModelCustom();
+}
+function saveCharacterForm(){
+  const c=editCharacters.find(x=>x.id===editingCharacterId);
+  if(!c) return;
+  c.name=$('setAiName').value.trim()||'キャラクター';
+  c.system=$('setSystem').value;
+  c.knowledge=$('setKnowledge').value;
+  const model=modelFromCharacterForm();
+  if(model) c.model=model;
+}
+function renderCharacterSelect(){
+  const sel=$('setCharacter'); sel.innerHTML='';
+  editCharacters.forEach(c=>{
+    const o=document.createElement('option'); o.value=c.id; o.textContent=c.name;
+    sel.appendChild(o);
+  });
+  sel.value=editingCharacterId;
+}
+function loadCharacterForm(id){
+  const c=editCharacters.find(x=>x.id===id)||editCharacters[0];
+  if(!c) return;
+  editingCharacterId=c.id;
+  $('setCharacter').value=c.id;
+  $('setAiName').value=c.name;
+  $('setSystem').value=c.system;
+  $('setKnowledge').value=c.knowledge;
+  setCharacterModelForm(c.model);
+  $('systemMissingHint').style.display=c.system.trim()?'none':'block';
+  renderKnowledgeMeter();
+}
+$('setCharacter').addEventListener('change',e=>{
+  const next=e.target.value;
+  saveCharacterForm();
+  renderCharacterSelect();
+  loadCharacterForm(next);
+});
+$('btnAddCharacter').addEventListener('click',()=>{
+  saveCharacterForm();
+  const c={id:'char_'+uid(),name:'新しいキャラ',system:'',knowledge:'',model:(editCharacters.find(x=>x.id===editingCharacterId)||defaultCharacter()).model};
+  editCharacters.push(c); editingCharacterId=c.id;
+  renderCharacterSelect(); loadCharacterForm(c.id);
+  toast('新しいキャラを追加しました。内容を入れて保存してね');
+});
+$('btnDeleteCharacter').addEventListener('click',async()=>{
+  saveCharacterForm();
+  const c=editCharacters.find(x=>x.id===editingCharacterId);
+  if(editCharacters.length<=1){ toast('キャラクターは1人以上必要です'); return; }
+  if(store.threads.some(t=>t.characterId===c.id)){
+    toast('このキャラの会話が残っているため削除できません'); return;
+  }
+  if(!await confirmDlg('キャラクター「'+c.name+'」を削除する？','削除')) return;
+  editCharacters=editCharacters.filter(x=>x.id!==c.id);
+  editingCharacterId=editCharacters[0].id;
+  renderCharacterSelect(); loadCharacterForm(editingCharacterId);
+});
+/* ---- 単価表エディタ ---- */
+let editPrices=[];
+function renderPriceRows(){
+  const wrap=$('priceRows'); wrap.innerHTML='';
+  const groupOf=r=>{
+    const id=String(r&&r[0]||'').toLowerCase();
+    if(id.startsWith('gpt-')||/^o\d/.test(id)) return 0;
+    if(id.startsWith('claude')) return 1;
+    return 2;
+  };
+  const groupNames=['OpenAI / GPT','Claude','その他'];
+  const shown=editPrices.map((r,i)=>({r,i,g:groupOf(r)})).sort((a,b)=>a.g-b.g||a.i-b.i);
+  const gptCount=shown.filter(x=>x.g===0).length;
+  $('priceDataStatus').textContent='✅ GPT・OpenAI系の単価を '+gptCount+'件 登録済み';
+  let lastGroup=-1;
+  shown.forEach(({r,i,g})=>{
+    if(g!==lastGroup){
+      const head=document.createElement('div');
+      head.textContent=groupNames[g];
+      head.style.cssText='font-size:12px;font-weight:800;color:var(--sub);margin:12px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--line)';
+      wrap.appendChild(head); lastGroup=g;
+    }
+    const row=document.createElement('div');
+    row.style.cssText='display:flex;gap:6px;margin-bottom:6px;align-items:center';
+    row.innerHTML=
+      '<input type="text" data-pf="0" placeholder="モデルID前方" style="flex:2;border:1.5px solid var(--line);border-radius:10px;padding:8px 8px;outline:none;font-size:13px;min-width:0">'+
+      '<input type="number" data-pf="1" step="0.01" min="0" placeholder="入力$" style="flex:1;border:1.5px solid var(--line);border-radius:10px;padding:8px 6px;outline:none;font-size:13px;min-width:0">'+
+      '<input type="number" data-pf="2" step="0.01" min="0" placeholder="出力$" style="flex:1;border:1.5px solid var(--line);border-radius:10px;padding:8px 6px;outline:none;font-size:13px;min-width:0">'+
+      '<button data-pdel="'+i+'" style="flex:none;color:var(--sub);font-size:15px;padding:4px">✕</button>';
+    const inputs=row.querySelectorAll('[data-pf]');
+    inputs.forEach(el=>{
+      const f=Number(el.dataset.pf);
+      el.value=r[f]===''||r[f]===undefined?'':r[f];
+      el.addEventListener('input',()=>{ r[f]= f===0 ? el.value.trim() : el.value; });
+    });
+    row.querySelector('[data-pdel]').addEventListener('click',()=>{
+      editPrices.splice(i,1); renderPriceRows();
+    });
+    wrap.appendChild(row);
+  });
+}
+$('btnAddPrice').addEventListener('click',()=>{
+  editPrices.push(['','','']);
+  renderPriceRows();
+});
+/* 単価表の開閉 */
+function setPriceOpen(open){
+  $('priceSection').style.display=open?'block':'none';
+  $('priceToggleMark').textContent=open?'▲ 閉じる':'▼ 開く';
+}
+$('btnTogglePrices').addEventListener('click',()=>{
+  setPriceOpen($('priceSection').style.display==='none');
+});
+
+/* ---- 会社別残高入力欄 ---- */
+function renderCreditRows(){
+  const wrap=$('creditRows'); wrap.innerHTML='';
+  allProviders().forEach(p=>{
+    const row=document.createElement('div');
+    row.style.cssText='display:flex;align-items:center;gap:8px;margin-bottom:6px';
+    row.innerHTML='<span style="flex:none;width:80px;font-size:12px;font-weight:700"></span>'+
+      '<input type="number" data-cr="'+p.id+'" step="0.01" min="0" placeholder="未設定" style="flex:1;border:1.5px solid var(--line);border-radius:12px;padding:9px 12px;background:var(--panel);outline:none;min-width:0">';
+    row.querySelector('span').textContent=p.name;
+    const cr=store.credits?store.credits[p.id]:undefined;
+    row.querySelector('input').value=(cr===null||cr===undefined)?'':cr;
+    wrap.appendChild(row);
+  });
+}
+
+function openSettings(){
+  renderProvKeys();
+  editCustoms=(store.customProviders||[]).map(c=>Object.assign({},c));
+  renderCustomProvs();
+  editCharacters=(store.characters||[]).map(c=>Object.assign({},c));
+  editingCharacterId=(characterForThread(currentThread())||defaultCharacter()).id;
+  buildModelSelect();
+  renderCharacterSelect();
+  loadCharacterForm(editingCharacterId);
+  editPrices=(store.prices||[]).map(r=>r.slice());
+  renderPriceRows();
+  setPriceOpen(false);
+  renderCreditRows();
+  $('setFx').value=store.fx||150;
+  renderUsageSummary();
+  $('setWindow').value=String(store.window);
+  $('setMaxTokens').value=String(store.maxTokens);
+  $('setUserName').value=store.userName||'';
+  $('setAppName').value=store.appName||'';
+  $('settingsPanel').classList.add('open');
+}
+$('btnSettings').addEventListener('click',openSettings);
+$('btnSaveSettings').addEventListener('click',()=>{
+  saveCharacterForm();
+  // プロバイダーキー
+  document.querySelectorAll('#provKeys [data-pk]').forEach(el=>{
+    const pid=el.dataset.pk;
+    store.providers[pid]=store.providers[pid]||{};
+    store.providers[pid].key=el.value.trim();
+  });
+  // カスタムプロバイダー（名前かURLが入っているものだけ保存）
+  store.customProviders=editCustoms.filter(c=>(c.name&&c.name.trim())||(c.url&&c.url.trim()));
+  if(!modelFromCharacterForm()){ toast('モデルIDを入力してね'); return; }
+  // キャラクターと標準モデル。カスタムプロバイダー削除時はClaudeへ戻す
+  store.characters=editCharacters.map(c=>Object.assign({},c));
+  store.characters.forEach(c=>{
+    if(!provById(splitModel(c.model).pid)) c.model='anthropic::claude-opus-5-5';
+  });
+  if(!store.characters.some(c=>c.id===store.defaultCharacterId)) store.defaultCharacterId=store.characters[0].id;
+  const def=defaultCharacter();
+  /* 旧版との互換用コピー（実際の会話ではキャラ設定を使用） */
+  store.model=def.model; store.aiName=def.name; store.system=def.system; store.knowledge=def.knowledge;
+  // 単価表（前方一致文字列が入っている行だけ保存）
+  store.prices=editPrices
+    .filter(r=>r[0]&&String(r[0]).trim())
+    .map(r=>[String(r[0]).trim(), Number(r[1])||0, Number(r[2])||0]);
+  store.window=Number($('setWindow').value);
+  store.maxTokens=Number($('setMaxTokens').value);
+  store.credits=store.credits||{};
+  document.querySelectorAll('#creditRows [data-cr]').forEach(el=>{
+    const v=el.value.trim();
+    if(v==='') delete store.credits[el.dataset.cr];
+    else store.credits[el.dataset.cr]=Number(v);
+  });
+  store.fx = Number($('setFx').value)||150;
+  store.userName=$('setUserName').value.trim()||'みい';
+  store.appName=$('setAppName').value.trim()||'ぴこチャット';
+  save(); renderHeader();
+  $('systemMissingHint').style.display=(characterById(editingCharacterId).system.trim())?'none':'block';
+  $('settingsPanel').classList.remove('open');
+  toast('設定を保存しました');
+});
+
+/* ---- ナレッジ容量メーター ---- */
+function estimateTokens(text){
+  // ざっくり推定: 日本語≒1文字1トークン強、英数字≒4文字1トークン
+  let jp=0, ascii=0;
+  for(const ch of text){ (ch.charCodeAt(0)<128 ? ascii++ : jp++); }
+  return Math.round(jp*1.1 + ascii/4);
+}
+function renderKnowledgeMeter(){
+  const text=$('setKnowledge').value;
+  const el=$('knowledgeMeter');
+  if(!text.trim()){ el.textContent='現在: 空（追加料金なし）'; return; }
+  const tok=estimateTokens(text);
+  const p=priceOf(modelFromCharacterForm()||store.model);
+  if(!p){
+    el.textContent='現在: '+text.length.toLocaleString()+'文字 ≒ '+tok.toLocaleString()+'トークン（単価未設定のため金額は概算できません）';
+    return;
+  }
+  const addYen=(tok/1e6*p.inP)*(store.fx||150);
+  el.textContent='現在: '+text.length.toLocaleString()+'文字 ≒ '+tok.toLocaleString()+'トークン（1回あたり約'+(addYen<1?addYen.toFixed(2):addYen.toFixed(1))+'円の上乗せ）';
+}
+$('setKnowledge').addEventListener('input',renderKnowledgeMeter);
+$('btnLoadKnowledge').addEventListener('click',()=>$('knowledgeFile').click());
+$('knowledgeFile').addEventListener('change',async e=>{
+  const file=e.target.files[0]; e.target.value='';
+  if(!file) return;
+  try{
+    const text=await file.text();
+    const cur=$('setKnowledge').value;
+    $('setKnowledge').value = cur ? cur+'\n\n'+text : text;
+    renderKnowledgeMeter();
+    toast('「'+file.name+'」を読み込みました（保存ボタンで確定）');
+  }catch(err){ toast('読み込み失敗: '+err.message); }
+});
+
+/* ================= エクスポート / インポート ================= */
+function exportData(){
+  return {
+    app:'pikoChat', version:3, exported:new Date().toISOString(),
+    characters:store.characters.map(c=>Object.assign({},c)),
+    defaultCharacterId:store.defaultCharacterId,
+    threads:store.threads,
+    userName:store.userName, appName:store.appName
+  };
+}
+$('btnExport').addEventListener('click',()=>{
+  const data=exportData();
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  const d=new Date(), pad=n=>String(n).padStart(2,'0');
+  a.download='pikoChat_'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'.json';
+  a.click(); URL.revokeObjectURL(a.href);
+  toast('エクスポートしました');
+});
+$('btnExportClipboard').addEventListener('click',async()=>{
+  const data=exportData();
+  const text=JSON.stringify(data,null,2);
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      await navigator.clipboard.writeText(text);
+      toast('クリップボードにコピーしました');
+      return;
+    }
+    throw new Error('clipboard API未対応');
+  }catch(err){
+    try{
+      const ta=document.createElement('textarea');
+      ta.value=text;
+      ta.style.position='fixed';
+      ta.style.top='-9999px';
+      ta.style.left='-9999px';
+      document.body.appendChild(ta);
+      ta.focus(); ta.select();
+      const ok=document.execCommand('copy');
+      document.body.removeChild(ta);
+      if(ok){ toast('クリップボードにコピーしました'); }
+      else{ toast('コピーに失敗しました'); }
+    }catch(err2){
+      toast('コピーに失敗しました: '+err2.message);
+    }
+  }
+});
+$('btnImport').addEventListener('click',()=>$('importFile').click());
+$('importFile').addEventListener('change',async e=>{
+  const file=e.target.files[0]; e.target.value='';
+  if(!file) return;
+  try{
+    const data=JSON.parse(await file.text());
+    if(!Array.isArray(data.threads)) throw new Error('形式が違います');
+    const importedCharacters=Array.isArray(data.characters) ? data.characters
+      .filter(c=>c&&typeof c==='object')
+      .map((c,i)=>({
+        id:typeof c.id==='string'&&c.id?c.id:'char_'+uid(),
+        name:typeof c.name==='string'&&c.name.trim()?c.name.trim():(i===0?'ぴこ':'キャラクター'),
+        system:typeof c.system==='string'?c.system:'',
+        knowledge:typeof c.knowledge==='string'?c.knowledge:'',
+        model:typeof c.model==='string'&&c.model?(c.model.includes('::')?c.model:'anthropic::'+c.model):store.model
+      })) : [];
+    const importedCharacterIds=new Set();
+    importedCharacters.forEach(c=>{
+      if(importedCharacterIds.has(c.id)) c.id='char_'+uid();
+      importedCharacterIds.add(c.id);
+    });
+    /* データを正規化（文字列であるべき所を強制し、不正な要素は除外） */
+    const clean=data.threads
+      .filter(t=>t && typeof t==='object' && Array.isArray(t.messages))
+      .map(t=>({
+        id: typeof t.id==='string' ? t.id : uid(),
+        title: typeof t.title==='string' ? t.title : '',
+        created: Number(t.created)||Date.now(),
+        updated: Number(t.updated)||Date.now(),
+        model: typeof t.model==='string' ? t.model : undefined,
+        characterId: typeof t.characterId==='string' ? t.characterId : undefined,
+        usage: (t.usage&&typeof t.usage==='object') ? {inTok:Number(t.usage.inTok)||0,outTok:Number(t.usage.outTok)||0,usd:Number(t.usage.usd)||0} : undefined,
+        messages: t.messages
+          .filter(m=>m && (m.role==='user'||m.role==='assistant'))
+          .map(m=>({
+            role: m.role,
+            content: typeof m.content==='string' ? m.content : String(m.content??''),
+            ts: Number(m.ts)||undefined,
+            usedModel: typeof m.usedModel==='string' ? m.usedModel : undefined
+          }))
+      }));
+    data.threads=clean;
+    const mode=await confirmDlg('インポート方法を選んでね\n\nOK＝今のデータに追加（マージ）\nキャンセル＝選び直す','追加する');
+    if(mode){
+      const characterMap={};
+      importedCharacters.forEach(c=>{
+        const same=store.characters.find(x=>x.id===c.id);
+        if(!same){ store.characters.push(c); characterMap[c.id]=c.id; return; }
+        const sameProfile=['name','system','knowledge','model'].every(k=>same[k]===c[k]);
+        if(sameProfile){ characterMap[c.id]=same.id; return; }
+        const copy=Object.assign({},c,{id:'char_'+uid()});
+        store.characters.push(copy); characterMap[c.id]=copy.id;
+      });
+      data.threads.forEach(t=>{ t.characterId=characterMap[t.characterId]||store.defaultCharacterId; });
+      const ids=new Set(store.threads.map(t=>t.id));
+      data.threads.forEach(t=>{ if(!ids.has(t.id)) store.threads.push(t); });
+      store.threads.sort((a,b)=>b.updated-a.updated);
+    }else{
+      const rep=await confirmDlg('今のデータを全部消して、ファイルの内容で置き換える？','置き換える');
+      if(!rep){ toast('キャンセルしました'); return; }
+      if(importedCharacters.length){
+        store.characters=importedCharacters;
+        store.defaultCharacterId=importedCharacters.some(c=>c.id===data.defaultCharacterId)?data.defaultCharacterId:importedCharacters[0].id;
+      }
+      data.threads.forEach(t=>{
+        if(!characterById(t.characterId)) t.characterId=store.defaultCharacterId;
+      });
+      store.threads=data.threads;
+      store.currentId=store.threads[0]?.id||null;
+    }
+    const def=defaultCharacter();
+    store.model=def.model; store.aiName=def.name; store.system=def.system; store.knowledge=def.knowledge;
+    save(); renderThreads(); renderHeader(); renderChat();
+    toast('インポートしました');
+  }catch(err){ toast('読み込み失敗: '+err.message); }
+});
+
+/* ================= 全削除 ================= */
+$('btnWipe').addEventListener('click',async()=>{
+  if(!await confirmDlg('全データ（会話・設定・APIキー）を削除する？','削除')) return;
+  if(!await confirmDlg('本当に消していい？この操作は戻せません。','完全に削除')) return;
+  localStorage.removeItem(LS_KEY);
+  store=load(); renderHeader(); renderChat();
+  $('settingsPanel').classList.remove('open');
+  toast('すべて削除しました');
+});
+
+
+/* ================= 画像ライブラリ（既存チャットデータとは別管理） ================= */
+const IMAGE_DB_NAME='pikoChat_imageLibrary_v1';
+const IMAGE_DB_VERSION=1;
+const IMAGE_REF_LABELS={
+  fullbody:'2人の全身・基本資料',
+  face:'2人の顔アップ',
+  pikoSheet:'ぴこのキャラクター設定資料',
+  miiSheet:'みいのキャラクター設定資料',
+  chibi:'ちびキャラ① ポップ・漫画調',
+  chibiSoft:'ちびキャラ② ふんわり・パステル調'
+};
+const IMAGE_REF_IDS=Object.keys(IMAGE_REF_LABELS);
+const DEFAULT_NORMAL_STYLE='繊細で柔らかなアニメイラスト。淡い色調、細く自然な線画、透明感のある控えめな陰影。白銀色の髪と赤い瞳のぴこ、淡い金髪と紫色の瞳の長いウェーブヘア、リボンが特徴のみい。元の顔立ち・髪型・瞳の色を維持する。写実的・実写的にせず、アニメイラストとして描く。';
+const DEFAULT_CHIBI_POP_STYLE=`現代日本のデフォルメイラストスタイル。4頭身のプロポーション、大きな頭とコンパクトな胴体、華奢で細長い手足。
+
+太細の強弱がはっきりした黒い手描き風の線画。外側の輪郭線は太くくっきりと、内側のディテールは細く繊細に描く。均一すぎない、少しラフで個性的な線のタッチ。
+
+フラットなセル画塗りをベースに、くっきりした影と最小限のハイライト。なめらかなグラデーションや過剰な光沢を抑えた、マットな2Dイラスト表現。
+
+髪の毛束や衣服のシワは細かな線で丁寧に描き込み、シルエットは大胆に簡略化する。描き込みの密度にメリハリをつける。
+
+全体的にシャープな線と丸みのあるデフォルメを組み合わせた、少しラフでポップな漫画イラスト。3D的な立体感や写実的な質感を排除する。`;
+const DEFAULT_CHIBI_SOFT_STYLE=`ふんわり柔らかなパステル調のちびキャライラスト。約2.5〜3頭身のデフォルメ、大きな頭と小さく丸みのある体、短めで華奢な手足。
+
+繊細で柔らかな線画。輪郭線は細めで、黒ではなく淡いブラウンやモーブ系の色を基調にする。線は優しく、丸みのある可愛らしいシルエット。
+
+淡いピンク、ラベンダー、クリーム、白を中心にした柔らかな配色。透明感のある優しい陰影と控えめなハイライト。全体にふんわり甘い雰囲気を持たせる。
+
+髪の毛は柔らかな束感と軽いウェーブを丁寧に描き、瞳は大きく透明感のある表現にする。過度な光沢や写実的な質感は避け、2Dアニメイラストとして仕上げる。`;
+let imageDbPromise=null;
+let imagePreviewUrls={};
+function openImageDB(){
+  if(!('indexedDB' in window)) return Promise.reject(new Error('このブラウザはIndexedDBに対応していません'));
+  if(imageDbPromise) return imageDbPromise;
+  imageDbPromise=new Promise((resolve,reject)=>{
+    const req=indexedDB.open(IMAGE_DB_NAME,IMAGE_DB_VERSION);
+    req.onupgradeneeded=()=>{
+      const db=req.result;
+      if(!db.objectStoreNames.contains('images')) db.createObjectStore('images',{keyPath:'id'});
+      if(!db.objectStoreNames.contains('settings')) db.createObjectStore('settings',{keyPath:'id'});
+    };
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error||new Error('画像保存領域を開けませんでした'));
+  });
+  return imageDbPromise;
+}
+async function imageDbGet(storeName,id){
+  const db=await openImageDB();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(storeName,'readonly');
+    const req=tx.objectStore(storeName).get(id);
+    req.onsuccess=()=>resolve(req.result||null);
+    req.onerror=()=>reject(req.error);
+  });
+}
+async function imageDbPut(storeName,value){
+  const db=await openImageDB();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(storeName,'readwrite');
+    tx.objectStore(storeName).put(value);
+    tx.oncomplete=()=>resolve(true);
+    tx.onerror=()=>reject(tx.error||new Error('保存に失敗しました'));
+    tx.onabort=()=>reject(tx.error||new Error('保存が中断されました'));
+  });
+}
+async function imageDbDelete(storeName,id){
+  const db=await openImageDB();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(storeName,'readwrite');
+    tx.objectStore(storeName).delete(id);
+    tx.oncomplete=()=>resolve(true);
+    tx.onerror=()=>reject(tx.error||new Error('削除に失敗しました'));
+  });
+}
+function revokeImagePreview(id){
+  if(imagePreviewUrls[id]){ URL.revokeObjectURL(imagePreviewUrls[id]); delete imagePreviewUrls[id]; }
+}
+async function renderImageReference(id){
+  const preview=$('refPreview-'+id), status=$('refStatus-'+id);
+  if(!preview) return;
+  revokeImagePreview(id);
+  try{
+    const record=await imageDbGet('images',id);
+    preview.innerHTML='';
+    if(!record||!record.blob){ preview.textContent='まだ画像が登録されていません'; return; }
+    const url=URL.createObjectURL(record.blob); imagePreviewUrls[id]=url;
+    const img=document.createElement('img'); img.src=url; img.alt=IMAGE_REF_LABELS[id]+'の参考画像';
+    preview.appendChild(img);
+    const kb=Math.max(1,Math.round(record.blob.size/1024));
+    status.textContent=(record.name||'登録済み画像')+' ・ '+kb.toLocaleString()+' KB ・ '+new Date(record.updated).toLocaleDateString('ja-JP');
+  }catch(err){ preview.textContent='画像を読み込めませんでした'; status.textContent=err.message; }
+}
+async function openImageLibrary(){
+  $('imageLibraryPanel').classList.add('open');
+  $('styleNormal').value=DEFAULT_NORMAL_STYLE;
+  $('styleChibiPop').value=DEFAULT_CHIBI_POP_STYLE;
+  $('styleChibiSoft').value=DEFAULT_CHIBI_SOFT_STYLE;
+  $('preferredImageStyle').value='normal';
+  $('imageLibraryStatus').textContent='読み込み中…';
+  try{
+    const settings=await imageDbGet('settings','styles');
+    if(settings){
+      $('styleNormal').value=typeof settings.normal==='string'?settings.normal:DEFAULT_NORMAL_STYLE;
+      $('styleChibiPop').value=typeof settings.chibiPop==='string'?settings.chibiPop:(typeof settings.chibi==='string'?settings.chibi:DEFAULT_CHIBI_POP_STYLE);
+      $('styleChibiSoft').value=typeof settings.chibiSoft==='string'?settings.chibiSoft:DEFAULT_CHIBI_SOFT_STYLE;
+      $('preferredImageStyle').value=['normal','chibiPop','chibiSoft'].includes(settings.selected)?settings.selected:'normal';
+    }
+    await Promise.all(IMAGE_REF_IDS.map(renderImageReference));
+    $('imageLibraryStatus').textContent='保存先：このブラウザ内（IndexedDB）。チャット履歴とは別管理です。';
+  }catch(err){ $('imageLibraryStatus').textContent='読み込みエラー：'+err.message; toast('画像ライブラリを開けませんでした'); }
+}
+$('btnImageLibrary').addEventListener('click',openImageLibrary);
+document.querySelectorAll('[data-ref-upload]').forEach(btn=>{
+  btn.addEventListener('click',()=>$('refFile-'+btn.dataset.refUpload).click());
+});
+document.querySelectorAll('[data-ref-delete]').forEach(btn=>{
+  btn.addEventListener('click',async()=>{
+    const id=btn.dataset.refDelete;
+    if(!await confirmDlg('「'+IMAGE_REF_LABELS[id]+'」の登録画像を削除する？','削除')) return;
+    try{
+      await imageDbDelete('images',id); await renderImageReference(id); toast('参考画像を削除しました');
+    }catch(err){ toast('削除できませんでした：'+err.message); }
+  });
+});
+IMAGE_REF_IDS.forEach(id=>{
+  $('refFile-'+id).addEventListener('change',async e=>{
+    const file=e.target.files&&e.target.files[0]; e.target.value='';
+    if(!file) return;
+    if(!file.type.startsWith('image/')){ toast('画像ファイルを選んでね'); return; }
+    if(file.size>15*1024*1024){ toast('画像は15MB以下にしてね'); return; }
+    try{
+      const existing=await imageDbGet('images',id);
+      if(existing && !await confirmDlg('登録済みの「'+IMAGE_REF_LABELS[id]+'」を新しい画像に差し替える？','差し替える')) return;
+      await imageDbPut('images',{id,blob:file,name:file.name||IMAGE_REF_LABELS[id],type:file.type,updated:Date.now()});
+      await renderImageReference(id); toast('参考画像を保存しました');
+    }catch(err){ toast('画像を保存できませんでした：'+err.message); }
+  });
+});
+$('btnSaveImageLibrary').addEventListener('click',async()=>{
+  const btn=$('btnSaveImageLibrary'); btn.disabled=true;
+  try{
+    await imageDbPut('settings',{
+      id:'styles',
+      normal:$('styleNormal').value.trim()||DEFAULT_NORMAL_STYLE,
+      chibiPop:$('styleChibiPop').value.trim()||DEFAULT_CHIBI_POP_STYLE,
+      chibiSoft:$('styleChibiSoft').value.trim()||DEFAULT_CHIBI_SOFT_STYLE,
+      selected:$('preferredImageStyle').value,
+      updated:Date.now()
+    });
+    $('imageLibraryStatus').textContent='3種類のスタイル設定を保存しました。保存先：IndexedDB';
+    toast('スタイル設定を保存しました');
+  }catch(err){ $('imageLibraryStatus').textContent='保存エラー：'+err.message; toast('保存できませんでした'); }
+  finally{ btn.disabled=false; }
+});
+
+/* ================= 起動 ================= */
+renderHeader(); renderChat();
+const startupCharacter=characterForThread(currentThread());
+if(!keyOf(splitModel(effectiveModel(currentThread())).pid) || !startupCharacter.system || !startupCharacter.system.trim()){ setTimeout(openSettings,300); }
+</script>
+</body>
+</html>
