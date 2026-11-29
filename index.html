@@ -503,6 +503,11 @@ header .title .model{font-size:11px;color:var(--sub)}
       </div>
     </div>
     <div class="image-note">登録済みの参考画像（全身・顔・キャラクター資料・選択したスタイル資料）を自動で添付します。OpenAIの画像生成APIを利用するため、通常のチャットとは別にAPI利用料金が発生します。参考画像は生成リクエスト時にOpenAIへ送信されます。</div>
+    <div id="imageCostEstimate" style="background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:12px;margin:10px 0 12px">
+      <div style="font-size:12px;font-weight:700;color:var(--accent-dark);margin-bottom:5px">💰 生成料金の目安</div>
+      <div id="imageCostMain" style="font-size:19px;font-weight:800;line-height:1.4">計算中…</div>
+      <div id="imageCostDetails" style="font-size:11px;color:var(--sub);line-height:1.65;margin-top:5px"></div>
+    </div>
     <button class="btn" id="btnGenerateImage" type="button">🎨 イラストを生成する</button>
     <div id="imageGenerateStatus" aria-live="polite"></div>
     <img id="imagePreviewLarge" class="image-preview-large" alt="生成したイラスト">
@@ -1771,6 +1776,7 @@ function openImageGenerate(){
   $('imagePreviewLarge').style.display='none';
   $('btnAddGeneratedToChat').style.display='none';
   $('imageGenerateStatus').textContent='';
+  updateImageCostEstimate();
   $('imagePrompt').focus();
   imageDbGet('settings','styles').then(s=>{
     if(s && ['normal','chibiPop','chibiSoft'].includes(s.selected)) $('imageStyle').value=s.selected;
@@ -1804,6 +1810,45 @@ function buildImagePrompt(userPrompt,styleSettings,style){
     'USER SCENE REQUEST:\n'+userPrompt
   ].join('\n\n');
 }
+/* ---- 画像生成料金の参考表示 ----
+   GPT-Image-2.6の公式単価：画像入力 $8 / 1M tokens、画像出力 $30 / 1M tokens、
+   テキスト入力 $5 / 1M tokens。出力トークン数は品質・サイズで変動するため、
+   公式ガイドの計算例（823 output tokens = $0.02469）を参考額として表示する。
+   参考画像・プロンプトの入力分は実際のトークン量により別途加算。
+*/
+const IMAGE_PRICE_RATES={
+  'gpt-image-2.6-flare':{imageInput:8,imageOutput:30,textInput:5},
+  'gpt-image-2.6-sunburst':{imageInput:8,imageOutput:30,textInput:5},
+  'gpt-image-2.5-flare':{imageInput:4,imageOutput:15,textInput:2.5}
+};
+const IMAGE_PRICE_SAMPLE_OUTPUT_TOKENS=823;
+function formatImageYen(value){
+  if(value<1) return '約'+value.toFixed(2)+'円';
+  return '約'+Math.round(value).toLocaleString('ja-JP')+'円';
+}
+async function updateImageCostEstimate(){
+  const main=$('imageCostMain'), details=$('imageCostDetails');
+  if(!main||!details) return;
+  const model=$('imageModel').value||IMAGE_MODEL_DEFAULT;
+  const rate=IMAGE_PRICE_RATES[model]||IMAGE_PRICE_RATES[IMAGE_MODEL_DEFAULT];
+  const fx=Number(store.fx)||150;
+  const sampleUsd=IMAGE_PRICE_SAMPLE_OUTPUT_TOKENS*rate.imageOutput/1000000;
+  const sampleYen=sampleUsd*fx;
+  let refCount=0;
+  try{ refCount=(await collectImageReferences($('imageStyle').value)).length; }catch(e){}
+  main.textContent=formatImageYen(sampleYen)+'〜（画像出力分の参考額）';
+  const size=$('imageSize').value;
+  const quality=$('imageQuality').value;
+  const qualityLabel={low:'速度優先',medium:'標準',high:'高画質',xhigh:'超高画質',max:'最高画質'}[quality]||quality;
+  details.textContent=
+    '設定：'+model+'／'+size+'／'+qualityLabel+'。公式料金の計算例（出力823トークン＝$'+sampleUsd.toFixed(5)+'、為替 '+fx+'円/$）を換算した参考値だよ。'
+    +' 実際の出力料金はサイズ・画質・生成内容によるトークン数で変わります。'
+    +' 参考画像'+refCount+'枚の入力分（画像入力 $'+rate.imageInput+'/100万トークン）とプロンプト入力分（テキスト $'+rate.textInput+'/100万トークン）は別途加算されます。'
+    +' 正確な金額はOpenAIの利用明細で確認してね。';
+}
+['imageModel','imageSize','imageQuality','imageStyle'].forEach(id=>{
+  $(id).addEventListener('change',updateImageCostEstimate);
+});
 $('btnGenerateImage').addEventListener('click',async()=>{
   const prompt=$('imagePrompt').value.trim();
   if(!prompt){ toast('描きたい内容を入力してね'); $('imagePrompt').focus(); return; }
