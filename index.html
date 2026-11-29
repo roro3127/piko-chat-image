@@ -214,6 +214,22 @@ header .title .model{font-size:11px;color:var(--sub)}
 .style-card textarea{width:100%;min-height:180px;border:1.5px solid var(--line);border-radius:12px;padding:11px;background:var(--bg);font-size:13px;line-height:1.7;resize:vertical}
 .ref-status{font-size:11px;color:var(--sub);margin-top:7px;line-height:1.5}
 
+/* ---------- 生成したイラスト一覧 ---------- */
+.gen-toolbar{display:flex;gap:8px;margin:8px 0 10px}
+.gen-toolbar .btn{margin:0;flex:1;padding:10px;font-size:13px}
+.gen-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.gen-item{position:relative;aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:var(--bg);border:2px solid var(--line);padding:0}
+.gen-item img{width:100%;height:100%;object-fit:cover;display:block}
+.gen-check{position:absolute;top:5px;right:5px;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.92);border:1.5px solid var(--line);display:none;align-items:center;justify-content:center;font-size:13px;color:#fff;font-weight:800}
+.gen-grid.selecting .gen-check{display:flex}
+.gen-item.selected{border-color:var(--accent)}
+.gen-item.selected .gen-check{background:var(--accent);border-color:var(--accent)}
+.gen-empty{grid-column:1/-1;text-align:center;color:var(--sub);font-size:12px;padding:20px 0}
+#genViewerImg{width:100%;max-height:60vh;object-fit:contain;border-radius:14px;background:var(--bg);display:block;margin-bottom:10px}
+#genViewerMeta{font-size:11px;color:var(--sub);line-height:1.6;margin-bottom:8px}
+#genViewerPrompt{font-size:13px;line-height:1.7;background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:14px;white-space:pre-wrap;word-break:break-word}
+.chat-img-deleted{font-size:11px;color:var(--sub);margin-top:6px}
+
 </style>
 </head>
 <body>
@@ -378,6 +394,16 @@ header .title .model{font-size:11px;color:var(--sub)}
     <h2>画像ライブラリ</h2>
   </div>
   <div class="pbody">
+    <h3 class="ref-section-title" id="genSectionTitle" style="margin-top:0">生成したイラスト</h3>
+    <div class="ref-status" id="genSummary" style="margin:0 0 8px">読み込み中…</div>
+    <input type="text" id="genSearch" placeholder="🔍 描きたい内容で検索（例：クリスマス）" style="width:100%;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel);outline:none">
+    <div class="gen-toolbar">
+      <button class="btn ghost" type="button" id="btnGenSelectMode">選んで削除</button>
+      <button class="btn" type="button" id="btnGenDeleteSelected" style="display:none">削除する</button>
+    </div>
+    <div class="gen-grid" id="genGrid"></div>
+    <div class="ref-status">タップすると大きく表示できるよ。写真アプリに保存したイラストは、ここから消しても写真アプリには残るよ。</div>
+    <hr style="border:none;border-top:1px solid var(--line);margin:18px 0">
     <div class="ref-intro">
       参考画像はこのブラウザ内のIndexedDBに保存します。既存の会話データ（pikoChat_v1）とは別管理です。
       画像はGitHubには送信されません。サイトデータ削除や端末変更に備えて、元画像も別に保管してください。
@@ -512,6 +538,24 @@ header .title .model{font-size:11px;color:var(--sub)}
     <div id="imageGenerateStatus" aria-live="polite"></div>
     <img id="imagePreviewLarge" class="image-preview-large" alt="生成したイラスト">
     <button class="btn ghost" id="btnAddGeneratedToChat" type="button" style="display:none">この画像をチャットに追加</button>
+    <button class="btn gray" id="btnOpenGenGallery" type="button">🖼️ 生成したイラスト一覧を見る</button>
+  </div>
+</div>
+
+<!-- 生成イラストの詳細 -->
+<div class="panel" id="genViewerPanel">
+  <div class="phead">
+    <button class="iconbtn" data-close="genViewerPanel">←</button>
+    <h2>生成したイラスト</h2>
+  </div>
+  <div class="pbody">
+    <img id="genViewerImg" alt="生成したイラスト">
+    <div id="genViewerMeta"></div>
+    <div id="genViewerPrompt"></div>
+    <button class="btn" id="btnGenSave" type="button">📥 写真に保存</button>
+    <button class="btn ghost" id="btnGenToChat" type="button">💬 チャットに追加</button>
+    <button class="btn gray" id="btnGenDelete" type="button">🗑 このイラストを削除</button>
+    <div class="ref-status">「写真に保存」で共有画面が出たら「画像を保存」を選んでね。共有画面が出ない時は、画像を長押しして「"写真"に追加」でも保存できるよ。</div>
   </div>
 </div>
 
@@ -902,7 +946,13 @@ function renderChat(){
     div.querySelector('.txt').textContent=m.content;
     if(m.imageId){
       imageDbGet('generated',m.imageId).then(record=>{
-        if(!record||!record.blob||!div.isConnected) return;
+        if(!div.isConnected) return;
+        if(!record||!record.blob){
+          const note=document.createElement('div');
+          note.className='chat-img-deleted'; note.textContent='（この画像は削除されました）';
+          div.querySelector('.bubble').appendChild(note);
+          return;
+        }
         const img=document.createElement('img');
         img.className='image-result'; img.alt='生成したイラスト';
         img.src=URL.createObjectURL(record.blob);
@@ -1665,6 +1715,15 @@ async function imageDbGet(storeName,id){
     req.onerror=()=>reject(req.error);
   });
 }
+async function imageDbGetAll(storeName){
+  const db=await openImageDB();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(storeName,'readonly');
+    const req=tx.objectStore(storeName).getAll();
+    req.onsuccess=()=>resolve(req.result||[]);
+    req.onerror=()=>reject(req.error);
+  });
+}
 async function imageDbPut(storeName,value){
   const db=await openImageDB();
   return new Promise((resolve,reject)=>{
@@ -1717,6 +1776,7 @@ async function openImageLibrary(){
       $('styleChibiSoft').value=typeof settings.chibiSoft==='string'?settings.chibiSoft:DEFAULT_CHIBI_SOFT_STYLE;
       $('preferredImageStyle').value=['normal','chibiPop','chibiSoft'].includes(settings.selected)?settings.selected:'normal';
     }
+    renderGenGallery();
     await Promise.all(IMAGE_REF_IDS.map(renderImageReference));
     $('imageLibraryStatus').textContent='保存先：このブラウザ内（IndexedDB）。チャット履歴とは別管理です。';
   }catch(err){ $('imageLibraryStatus').textContent='読み込みエラー：'+err.message; toast('画像ライブラリを開けませんでした'); }
@@ -1972,15 +2032,145 @@ $('btnGenerateImage').addEventListener('click',async()=>{
     btn.disabled=false; btn.classList.remove('image-generating');
   }
 });
+async function addGeneratedToChat(imageId){
+  const rec=await imageDbGet('generated',imageId);
+  if(!rec){ toast('生成画像が見つかりません'); return false; }
+  const t=ensureThread(characterForThread(currentThread()).id);
+  t.messages.push({role:'assistant',content:'🎨 イラストを生成しました',imageId:imageId,ts:Date.now(),usedModel:'OpenAI / '+rec.model});
+  t.updated=Date.now(); save(); renderHeader(); renderChat();
+  toast('画像をチャットに追加しました');
+  return true;
+}
 $('btnAddGeneratedToChat').addEventListener('click',async()=>{
   if(!latestGeneratedImageId) return;
-  const t=ensureThread(characterForThread(currentThread()).id);
-  const rec=await imageDbGet('generated',latestGeneratedImageId);
-  if(!rec){ toast('生成画像が見つかりません'); return; }
-  t.messages.push({role:'assistant',content:'🎨 イラストを生成しました',imageId:latestGeneratedImageId,ts:Date.now(),usedModel:'OpenAI / '+rec.model});
-  t.updated=Date.now(); save(); renderHeader(); renderChat();
+  if(await addGeneratedToChat(latestGeneratedImageId)) $('imageGeneratePanel').classList.remove('open');
+});
+
+/* ================= 生成したイラスト一覧 ================= */
+let genThumbUrls=[];
+let genSelecting=false;
+let genSelected=new Set();
+let genViewer={id:null,blob:null,url:null,created:0};
+function genRevokeThumbs(){ genThumbUrls.forEach(u=>URL.revokeObjectURL(u)); genThumbUrls=[]; }
+function genFormatMB(bytes){ const mb=bytes/1024/1024; return mb<0.1?'0.1MB未満':'約'+mb.toFixed(1)+'MB'; }
+function genFormatDate(ts){ return ts?new Date(ts).toLocaleString('ja-JP',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'日時不明'; }
+function genUpdateSelectUi(){
+  $('btnGenSelectMode').textContent=genSelecting?'選ぶのをやめる':'選んで削除';
+  const del=$('btnGenDeleteSelected');
+  del.style.display=genSelecting?'block':'none';
+  del.textContent=genSelected.size?'選んだ'+genSelected.size+'枚を削除':'削除するイラストを選んでね';
+  del.disabled=!genSelected.size;
+  $('genGrid').classList.toggle('selecting',genSelecting);
+}
+async function renderGenGallery(){
+  const grid=$('genGrid');
+  let all=[];
+  try{ all=await imageDbGetAll('generated'); }
+  catch(err){ $('genSummary').textContent='一覧を読み込めませんでした：'+err.message; return; }
+  all=all.filter(r=>r&&r.blob).sort((a,b)=>(b.created||0)-(a.created||0));
+  const total=all.reduce((a,r)=>a+(r.blob.size||0),0);
+  $('genSummary').textContent=all.length?'全'+all.length+'枚・合計 '+genFormatMB(total):'まだ生成したイラストはないよ';
+  const q=$('genSearch').value.trim().toLowerCase();
+  const shown=q?all.filter(r=>String(r.prompt||'').toLowerCase().includes(q)):all;
+  /* 一覧にないものは選択から外す */
+  const ids=new Set(all.map(r=>r.id));
+  genSelected.forEach(id=>{ if(!ids.has(id)) genSelected.delete(id); });
+  genRevokeThumbs();
+  grid.innerHTML='';
+  if(!shown.length){
+    const e=document.createElement('div'); e.className='gen-empty';
+    e.textContent=all.length?'該当するイラストがないよ':'イラストを生成するとここに並ぶよ';
+    grid.appendChild(e);
+  }
+  shown.forEach(r=>{
+    const item=document.createElement('button');
+    item.type='button';
+    item.className='gen-item'+(genSelected.has(r.id)?' selected':'');
+    const url=URL.createObjectURL(r.blob); genThumbUrls.push(url);
+    const img=document.createElement('img'); img.src=url; img.alt='生成したイラスト'; img.loading='lazy';
+    const chk=document.createElement('span'); chk.className='gen-check'; chk.textContent='✓';
+    item.appendChild(img); item.appendChild(chk);
+    item.addEventListener('click',()=>{
+      if(genSelecting){
+        if(genSelected.has(r.id)) genSelected.delete(r.id); else genSelected.add(r.id);
+        item.classList.toggle('selected',genSelected.has(r.id));
+        genUpdateSelectUi();
+      }else{
+        openGenViewer(r);
+      }
+    });
+    grid.appendChild(item);
+  });
+  genUpdateSelectUi();
+}
+$('genSearch').addEventListener('input',renderGenGallery);
+$('btnGenSelectMode').addEventListener('click',()=>{
+  genSelecting=!genSelecting;
+  if(!genSelecting) genSelected.clear();
+  renderGenGallery();
+});
+$('btnGenDeleteSelected').addEventListener('click',async()=>{
+  if(!genSelected.size) return;
+  const n=genSelected.size;
+  if(!await confirmDlg('選んだ'+n+'枚のイラストを削除する？\nチャットに追加したものは、チャットでも見られなくなるよ。\n（写真アプリに保存したものは残るよ）','削除')) return;
+  try{
+    for(const id of [...genSelected]) await imageDbDelete('generated',id);
+    genSelected.clear(); genSelecting=false;
+    await renderGenGallery(); renderChat();
+    toast(n+'枚のイラストを削除しました');
+  }catch(err){ toast('削除できませんでした：'+err.message); }
+});
+function closeGenViewer(){
+  if(genViewer.url) URL.revokeObjectURL(genViewer.url);
+  genViewer={id:null,blob:null,url:null,created:0};
+  $('genViewerImg').removeAttribute('src');
+}
+function openGenViewer(r){
+  closeGenViewer();
+  genViewer={id:r.id,blob:r.blob,url:URL.createObjectURL(r.blob),created:r.created||0};
+  $('genViewerImg').src=genViewer.url;
+  $('genViewerMeta').textContent=genFormatDate(r.created)+'・'+(r.model||'モデル不明')+'・'+genFormatMB(r.blob.size||0);
+  $('genViewerPrompt').textContent=r.prompt?'描きたい内容：\n'+r.prompt:'（描きたい内容の記録はありません）';
+  $('genViewerPanel').classList.add('open');
+}
+$('btnGenSave').addEventListener('click',async()=>{
+  if(!genViewer.blob) return;
+  const d=new Date(genViewer.created||Date.now()), pad=n=>String(n).padStart(2,'0');
+  const name='piko_'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'_'+pad(d.getHours())+pad(d.getMinutes())+'.png';
+  try{
+    const file=new File([genViewer.blob],name,{type:genViewer.blob.type||'image/png'});
+    if(navigator.canShare && navigator.canShare({files:[file]})){
+      await navigator.share({files:[file]});
+      return;
+    }
+  }catch(err){
+    if(err && err.name==='AbortError') return; /* 共有画面を閉じただけ */
+  }
+  toast('画像を長押しして「"写真"に追加」で保存してね');
+});
+$('btnGenToChat').addEventListener('click',async()=>{
+  if(!genViewer.id) return;
+  if(await addGeneratedToChat(genViewer.id)){
+    closeGenViewer();
+    ['genViewerPanel','imageLibraryPanel','imageGeneratePanel'].forEach(id=>$(id).classList.remove('open'));
+  }
+});
+$('btnGenDelete').addEventListener('click',async()=>{
+  if(!genViewer.id) return;
+  if(!await confirmDlg('このイラストを削除する？\nチャットに追加していた場合は、チャットでも見られなくなるよ。\n（写真アプリに保存したものは残るよ）','削除')) return;
+  try{
+    await imageDbDelete('generated',genViewer.id);
+    closeGenViewer();
+    $('genViewerPanel').classList.remove('open');
+    await renderGenGallery(); renderChat();
+    toast('イラストを削除しました');
+  }catch(err){ toast('削除できませんでした：'+err.message); }
+});
+document.querySelector('[data-close="genViewerPanel"]').addEventListener('click',closeGenViewer);
+$('btnOpenGenGallery').addEventListener('click',async()=>{
   $('imageGeneratePanel').classList.remove('open');
-  toast('画像をチャットに追加しました');
+  await openImageLibrary();
+  const body=$('imageLibraryPanel').querySelector('.pbody'); if(body) body.scrollTop=0;
 });
 
 /* ================= 起動 ================= */
