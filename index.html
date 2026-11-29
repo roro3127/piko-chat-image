@@ -225,6 +225,10 @@ header .title .model{font-size:11px;color:var(--sub)}
 .gen-item.selected{border-color:var(--accent)}
 .gen-item.selected .gen-check{background:var(--accent);border-color:var(--accent)}
 .gen-empty{grid-column:1/-1;text-align:center;color:var(--sub);font-size:12px;padding:20px 0}
+#genViewerPanel{z-index:30}
+#drawRoomsPanel{z-index:21}
+#drawChatPanel{z-index:22}
+#drawSetupPanel{z-index:25}
 #genViewerImg{width:100%;max-height:60vh;object-fit:contain;border-radius:14px;background:var(--bg);display:block;margin-bottom:10px}
 #genViewerMeta{font-size:11px;color:var(--sub);line-height:1.6;margin-bottom:8px;white-space:pre-wrap}
 #genViewerPrompt{font-size:13px;line-height:1.7;background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:14px;white-space:pre-wrap;word-break:break-word}
@@ -249,6 +253,40 @@ header .title .model{font-size:11px;color:var(--sub)}
 .extra-item .ex-body{flex:1;min-width:0}
 .extra-item select,.extra-item input{width:100%;border:1.5px solid var(--line);border-radius:8px;padding:6px 8px;font-size:13px;background:var(--bg);margin-bottom:6px;outline:none}
 .extra-item .ex-del{flex:none;color:var(--sub);font-size:16px;padding:4px;align-self:flex-start}
+/* ---------- お絵かきチャット ---------- */
+.draw-room{display:flex;gap:10px;align-items:center;background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:8px;margin-bottom:8px;width:100%;text-align:left;position:relative}
+.draw-room.selected{border-color:var(--accent);background:var(--me)}
+.draw-room .dr-thumb{width:56px;height:56px;border-radius:10px;background:var(--bg);flex:none;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:22px}
+.draw-room .dr-thumb img{width:100%;height:100%;object-fit:cover}
+.draw-room .dr-body{flex:1;min-width:0}
+.draw-room .dr-title{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.draw-room .dr-meta{font-size:11px;color:var(--sub);margin-top:2px}
+.draw-room .dr-check{flex:none;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);display:none;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:800}
+.draw-selecting .draw-room .dr-check{display:flex}
+.draw-room.selected .dr-check{background:var(--accent);border-color:var(--accent)}
+#drawChatInfo{flex:none;font-size:11px;color:var(--sub);padding:6px 14px;background:var(--panel);border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#drawChatArea{flex:1;overflow-y:auto;padding:14px 12px 8px;-webkit-overflow-scrolling:touch}
+#drawChatArea .msg .bubble img.draw-img{width:100%;max-width:340px;border-radius:12px;display:block;margin-top:8px;background:var(--bg);cursor:pointer}
+#drawChatArea .draw-cost{font-size:10px;color:var(--sub);margin-top:4px;text-align:right;opacity:.85}
+#drawChatArea .draw-note{font-size:11px;color:var(--sub);margin-top:6px}
+#drawChatArea .draw-empty{color:var(--sub);text-align:center;font-size:13px;margin-top:30px;line-height:2}
+#drawAttachList{flex:none;padding:0 10px}
+#drawAttachList .extra-item{margin:6px 0 0}
+#drawInputBar{flex:none;display:flex;align-items:flex-end;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line)}
+#drawInputBar textarea{flex:1;resize:none;border:1.5px solid var(--line);border-radius:14px;padding:11px 12px;max-height:130px;min-height:46px;background:var(--bg);outline:none}
+#drawInputBar textarea:focus{border-color:var(--accent)}
+#btnDrawAttach{flex:none;width:40px;height:46px;font-size:20px;border-radius:12px}
+#drawSendBtn{flex:none;width:46px;height:46px;border-radius:50%;background:var(--accent);color:#fff;font-size:19px}
+#drawSendBtn:disabled{background:#e9cdd6}
+.draw-entry{display:block;width:100%;text-align:left;background:linear-gradient(135deg,var(--me),var(--panel));border:1.5px solid var(--accent);border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:14px;font-weight:800;color:var(--accent-dark)}
+.draw-entry small{display:block;font-weight:400;color:var(--sub);font-size:11px;margin-top:3px}
+#choiceWrap{position:fixed;inset:0;background:rgba(58,46,51,.45);z-index:55;display:none;align-items:center;justify-content:center;padding:24px}
+#choiceWrap.open{display:flex}
+#choiceBox{background:var(--panel);border-radius:18px;padding:20px;width:100%;max-width:360px;box-shadow:var(--shadow)}
+#choiceBox .dmsg{font-size:14px;line-height:1.7;margin-bottom:16px;white-space:pre-wrap}
+#choiceBtns button{display:block;width:100%;padding:12px;border-radius:12px;margin-bottom:8px;font-size:14px;font-weight:700;border:1.5px solid var(--line);background:var(--panel)}
+#choiceBtns button.danger{background:var(--accent);color:#fff;border-color:var(--accent)}
+#choiceBtns button.cancel{color:var(--sub)}
 #editModeBox{display:none;background:var(--panel);border:1.5px solid var(--accent);border-radius:14px;padding:12px;margin-bottom:14px}
 #editModeBox.on{display:block}
 #editModeBox .em-title{font-size:13px;font-weight:800;color:var(--accent-dark);margin-bottom:8px}
@@ -523,6 +561,7 @@ header .title .model{font-size:11px;color:var(--sub)}
     <h2>イラストを生成</h2>
   </div>
   <div class="pbody" id="imageGenerateBody">
+    <button type="button" class="draw-entry" id="btnOpenDrawChat">💬 お絵かきチャットで相談しながら作る<small>「続き描いて」「漫画にして」みたいに、言葉で頼めるよ</small></button>
     <div id="editModeBox">
       <div class="em-title">✏️ 修正モード：このイラストを直すよ</div>
       <img id="editBaseImg" alt="直すイラスト">
@@ -613,8 +652,11 @@ header .title .model{font-size:11px;color:var(--sub)}
     <div id="genViewerMeta"></div>
     <div id="genViewerPrompt"></div>
     <button class="btn" id="btnGenSave" type="button">📥 写真に保存</button>
+    <div id="genViewerToolPrompt" style="display:none;font-size:12px;line-height:1.6;background:var(--panel);border:1.5px dashed var(--line);border-radius:12px;padding:10px 12px;margin-bottom:14px;white-space:pre-wrap;word-break:break-word;max-height:30vh;overflow-y:auto"></div>
+    <button class="btn" id="btnGenConsult" type="button">💬 このイラストについて相談する</button>
     <button class="btn ghost" id="btnGenRemake" type="button">🔄 同じプロンプトで作り直す</button>
     <button class="btn ghost" id="btnGenCopyPrompt" type="button">📋 プロンプトをコピー</button>
+    <button class="btn ghost" id="btnGenCopyToolPrompt" type="button" style="display:none">📋 画像用のプロンプトをコピー</button>
     <button class="btn ghost" id="btnGenEdit" type="button">✏️ このイラストを直す</button>
     <button class="btn ghost" id="btnGenToChat" type="button">💬 チャットに追加</button>
     <button class="btn gray" id="btnGenDelete" type="button">🗑 このイラストを削除</button>
@@ -638,6 +680,113 @@ header .title .model{font-size:11px;color:var(--sub)}
 </div>
 
 <!-- 自前ダイアログ / トースト -->
+<!-- お絵かきルーム一覧 -->
+<div class="panel" id="drawRoomsPanel">
+  <div class="phead">
+    <button class="iconbtn" data-close="drawRoomsPanel">←</button>
+    <h2>💬 お絵かきルーム</h2>
+    <button class="iconbtn" id="btnNewDrawRoom" title="新しいお絵かきルーム">＋</button>
+  </div>
+  <div class="pbody">
+    <div class="ref-intro" style="margin-bottom:10px">お絵かき担当と会話しながらイラストを作れるよ。「続き描いて」「漫画にして」「ここ直して」みたいに言葉で頼んでね。作ったイラストは「生成したイラスト一覧」にも保存されるから、ルームを消してもイラストとプロンプトは残るよ。</div>
+    <input type="text" id="drawRoomSearch" placeholder="🔍 ルームを検索（タイトル・会話）" style="width:100%;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel);outline:none">
+    <div class="gen-toolbar">
+      <button class="btn ghost" type="button" id="btnDrawSelectMode">選んで削除</button>
+      <button class="btn" type="button" id="btnDrawDeleteSelected" style="display:none">削除する</button>
+    </div>
+    <div id="drawRoomList"></div>
+  </div>
+</div>
+
+<!-- お絵かきルームの設定 -->
+<div class="panel" id="drawSetupPanel">
+  <div class="phead">
+    <button class="iconbtn" data-close="drawSetupPanel">←</button>
+    <h2 id="drawSetupTitle">新しいお絵かきルーム</h2>
+  </div>
+  <div class="pbody">
+    <div id="drawSeedBox" style="display:none;margin-bottom:14px">
+      <div class="ref-status" style="margin:0 0 6px;font-weight:700;color:var(--accent-dark)">このイラストについて相談するよ</div>
+      <img id="drawSeedImg" alt="相談するイラスト" style="width:100%;max-height:30vh;object-fit:contain;border-radius:12px;background:var(--panel)">
+    </div>
+    <div class="field">
+      <label>🧑‍🎨 お絵かき担当</label>
+      <select id="drawPersona"></select>
+      <div class="hint">「普通のアシスタント」か、キャラ設定に登録してあるキャラから選べるよ。</div>
+    </div>
+    <div class="field">
+      <label>💬 会話するモデル（OpenAI）</label>
+      <select id="drawChatModel"></select>
+      <div class="hint">指示をまとめて画像の担当に渡すのが主な仕事だから、軽くて安いモデルで十分だよ。エラーになる時は別のモデルを選んでね。</div>
+    </div>
+    <div class="field">
+      <label>🤖 画像のモデル</label>
+      <select id="drawImageModel"></select>
+    </div>
+    <div class="field">
+      <label>👥 登場するキャラ</label>
+      <div class="cast-list" id="drawCastList"></div>
+      <div class="hint">会話の途中で「ゆずちゃんも入れて」みたいに言うこともできるけど、ここで選んでおくと参考画像が送られて見た目が安定するよ。</div>
+    </div>
+    <div class="image-options">
+      <div class="field">
+        <label>🎨 スタイル</label>
+        <select id="drawStyle">
+          <option value="normal">通常アニメ調</option>
+          <option value="chibiPop">ちびキャラ① ポップ</option>
+          <option value="chibiSoft">ちびキャラ② ふんわり</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>🖼️ サイズ</label>
+        <select id="drawSize">
+          <option value="1024x1536">縦長</option>
+          <option value="1024x1024">正方形</option>
+          <option value="1536x1024">横長</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>✨ 画質</label>
+        <select id="drawQuality">
+          <option value="low">速度優先</option>
+          <option value="medium">標準</option>
+          <option value="high">高画質</option>
+        </select>
+      </div>
+    </div>
+    <label class="em-toggle"><input type="checkbox" id="drawStripReal"><span>🚫 実写っぽい言葉を外してから送る</span></label>
+    <button class="btn" type="button" id="btnDrawSetupSave">このルームで始める</button>
+    <div class="hint" style="margin-top:4px">スタイル・サイズ・画質は、あとからルームの⚙️で変えられるよ。会話の中で「ちびキャラ②にして」って頼んでも大丈夫だよ。</div>
+  </div>
+</div>
+
+<!-- お絵かきチャット -->
+<div class="panel" id="drawChatPanel">
+  <div class="phead">
+    <button class="iconbtn" id="btnDrawChatBack">←</button>
+    <h2 id="drawChatTitle" style="cursor:pointer" title="タップで名前を変更">お絵かきルーム</h2>
+    <button class="iconbtn" id="btnDrawRoomSettings" title="ルームの設定">⚙️</button>
+  </div>
+  <div id="drawChatInfo"></div>
+  <div id="drawChatArea"></div>
+  <div class="typing" id="drawTyping">お絵かき中…🎨（画像は1分くらいかかることもあるよ）</div>
+  <div id="drawAttachList"></div>
+  <div id="drawInputBar">
+    <button type="button" id="btnDrawAttach" title="資料を添付">📎</button>
+    <textarea id="drawInput" rows="1" placeholder="どんなイラストにする？"></textarea>
+    <button id="drawSendBtn">➤</button>
+  </div>
+  <input type="file" id="drawAttachFile" accept="image/*" style="display:none">
+</div>
+
+<!-- 選択ダイアログ -->
+<div id="choiceWrap">
+  <div id="choiceBox">
+    <div class="dmsg" id="choiceMsg"></div>
+    <div id="choiceBtns"></div>
+  </div>
+</div>
+
 <div id="dlgWrap">
   <div id="dlg">
     <div class="dmsg" id="dlgMsg"></div>
@@ -799,6 +948,7 @@ function migrate(s){
   if(!s.imageCast||typeof s.imageCast!=='object') s.imageCast={mii:true,piko:true,guests:[]};
   if(!Array.isArray(s.imageCast.guests)) s.imageCast.guests=[];
   if(typeof s.imagePairForSingle!=='boolean') s.imagePairForSingle=false;
+  if(!Array.isArray(s.drawRooms)) s.drawRooms=[];
   if(typeof s.userName!=='string'||!s.userName.trim()) s.userName='みい';
   if(typeof s.aiName!=='string'||!s.aiName.trim()) s.aiName='ぴこ';
   if(typeof s.appName!=='string'||!s.appName.trim()) s.appName='ぴこチャット';
@@ -1941,7 +2091,7 @@ async function enterEditMode(imageId){
   const r=await imageDbGet('generated',imageId);
   if(!r||!r.blob){ toast('直すイラストが見つかりません'); return; }
   setEditBaseFromRecord(r);
-  ['genViewerPanel','imageLibraryPanel'].forEach(id=>$(id).classList.remove('open'));
+  ['genViewerPanel','imageLibraryPanel','drawChatPanel','drawSetupPanel','drawRoomsPanel'].forEach(id=>$(id).classList.remove('open'));
   $('imageGeneratePanel').classList.add('open');
   $('imagePrompt').value='';
   $('imagePreviewLarge').style.display='none';
@@ -2041,8 +2191,8 @@ async function renderCastList(){
   });
 }
 /* 送る画像を、AIへの説明つきで集める。includeMainIds=false で、みい・ぴこの資料を外す */
-async function collectAllRefs(style,includeMain){
-  const cast=getCast();
+async function collectAllRefs(style,includeMain,castOverride,extrasOverride){
+  const cast=castOverride?{mii:castOverride.mii!==false,piko:castOverride.piko!==false,guests:Array.isArray(castOverride.guests)?castOverride.guests.slice():[]}:getCast();
   const refs=[], notes=[];
   const names=[];
   if(cast.mii) names.push('Mii');
@@ -2078,7 +2228,7 @@ async function collectAllRefs(style,includeMain){
         label:'reference of the character "'+nm+'". Identity reference only (face, hair, eye color, outfit). Draw '+nm+' in the SAME art style as the rest of the picture (STYLE RULES), NOT in the art style of this image.'});
     });
   });
-  const extras=extraRefs.map(x=>{
+  const extras=(extrasOverride||extraRefs).map(x=>{
     const kindRule={
       outfit:'OUTFIT reference. Use only the clothing design, colors and details. Do not copy the person, face or body shown in it.',
       place:'LOCATION / BACKGROUND reference. Use the place, scenery and atmosphere for the background.',
@@ -2227,7 +2377,8 @@ function buildEditPrompt(instruction,styleSettings,style,ctx,restyle){
 const IMAGE_PRICE_RATES={
   'gpt-image-2.6-flare':{imageInput:8,imageOutput:30,textInput:5},
   'gpt-image-2.6-sunburst':{imageInput:8,imageOutput:30,textInput:5},
-  'gpt-image-2.5-flare':{imageInput:8,imageOutput:30,textInput:5}
+  'gpt-image-2.5-flare':{imageInput:8,imageOutput:30,textInput:5},
+  'gpt-image-2.5-sunburst':{imageInput:8,imageOutput:30,textInput:5}
 };
 const IMAGE_SAMPLE_OUTPUT_TOKENS={low:833,medium:1449,high:1756};
 const IMAGE_QUALITY_LABELS={low:'速度優先',medium:'標準',high:'高画質',xhigh:'超高画質',max:'最高画質'};
@@ -2256,7 +2407,8 @@ function imageMonthSummary(){
   const usd=list.reduce((a,u)=>a+(Number(u.usd)||0),0);
   const blocked=list.filter(u=>u.blocked);
   const blockedUsd=blocked.reduce((a,u)=>a+(Number(u.usd)||0),0);
-  return {count:list.length-blocked.length,usd,blockedCount:blocked.length,blockedUsd};
+  const chat=list.filter(u=>u.kind==='chat');
+  return {count:list.length-blocked.length-chat.length,usd,blockedCount:blocked.length,blockedUsd};
 }
 function renderImageMonthSummary(){
   const el=$('genMonthSummary'); if(!el) return;
@@ -2273,7 +2425,7 @@ async function updateImageCostEstimate(){
   const size=$('imageSize').value;
   const quality=$('imageQuality').value;
   const qualityLabel=IMAGE_QUALITY_LABELS[quality]||quality;
-  const log=(store.imageUsage||[]).filter(u=>!u.blocked);
+  const log=(store.imageUsage||[]).filter(u=>!u.blocked&&u.kind!=='chat'&&!u.estimated);
   const same=[...log].reverse().find(u=>u.model===model&&u.size===size&&u.quality===quality);
   const m=imageMonthSummary();
   const monthText=m.count?' 今月はここまで'+m.count+'枚・合計 '+imageUsdText(m.usd)+'。':'';
@@ -2587,12 +2739,22 @@ function openGenViewer(r){
   genViewer={id:r.id,blob:r.blob,url:URL.createObjectURL(r.blob),created:r.created||0};
   genViewerRecord=r;
   $('genViewerImg').src=genViewer.url;
-  const costText=r.cost&&typeof r.cost.usd==='number'?'料金 '+imageUsdText(r.cost.usd):'料金 不明（記録前のイラスト）';
+  const costText=r.cost&&typeof r.cost.usd==='number'?'料金 '+imageUsdText(r.cost.usd)+(r.cost.estimated?'（推定）':''):'料金 不明（記録前のイラスト）';
   $('genViewerMeta').textContent=genFormatDate(r.created)+'・'+(r.model||'モデル不明')+'・'+genFormatMB(r.blob.size||0)+'\n'+costText;
   const root=genRootPrompt(r), hist=genEditHistory(r);
-  let ptxt=root?'描きたい内容：\n'+root:'（描きたい内容の記録はありません）';
-  if(hist.length) ptxt+='\n\n修正内容：\n'+hist.map((h,i)=>(i+1)+'. '+h).join('\n');
+  let ptxt;
+  if(r.via==='chat'){
+    const all=[root].concat(hist).filter(Boolean);
+    ptxt=all.length?'みいの依頼（お絵かきチャット）：\n'+all.map((h,i)=>(i+1)+'. '+h).join('\n'):'（依頼の記録はありません）';
+  }else{
+    ptxt=root?'描きたい内容：\n'+root:'（描きたい内容の記録はありません）';
+    if(hist.length) ptxt+='\n\n修正内容：\n'+hist.map((h,i)=>(i+1)+'. '+h).join('\n');
+  }
   $('genViewerPrompt').textContent=ptxt;
+  const tp=r.toolPrompt||'';
+  $('genViewerToolPrompt').style.display=tp?'block':'none';
+  $('genViewerToolPrompt').textContent=tp?'画像用のプロンプト：\n'+tp:'';
+  $('btnGenCopyToolPrompt').style.display=tp?'block':'none';
   $('genViewerPanel').classList.add('open');
 }
 $('btnGenSave').addEventListener('click',async()=>{
@@ -2642,9 +2804,9 @@ $('btnGenCopyPrompt').addEventListener('click',async()=>{
 $('btnGenRemake').addEventListener('click',()=>{
   if(!genViewerRecord) return;
   const r=genViewerRecord;
-  const text=genReusablePrompt(r);
+  const text=r.toolPrompt||genReusablePrompt(r);
   closeGenViewer();
-  ['genViewerPanel','imageLibraryPanel'].forEach(id=>$(id).classList.remove('open'));
+  ['genViewerPanel','imageLibraryPanel','drawChatPanel','drawSetupPanel','drawRoomsPanel'].forEach(id=>$(id).classList.remove('open'));
   openImageGenerate();
   $('imagePrompt').value=text;
   if(r.size&&[...$('imageSize').options].some(o=>o.value===r.size)) $('imageSize').value=r.size;
@@ -2803,6 +2965,600 @@ $('btnOpenGenGallery').addEventListener('click',async()=>{
 renderHeader(); renderChat();
 const startupCharacter=characterForThread(currentThread());
 if(!keyOf(splitModel(effectiveModel(currentThread())).pid) || !startupCharacter.system || !startupCharacter.system.trim()){ setTimeout(openSettings,300); }
+
+/* ================= お絵かきチャット（Responses API＋画像生成ツール） ================= */
+const DRAW_CHAT_DEFAULT_MODEL='gpt-5-mini';
+const DRAW_IMAGE_MODELS=[
+  ['gpt-image-2.5-flare','GPT Image 2.5 Flare（速い・おすすめ）'],
+  ['gpt-image-2.5-sunburst','GPT Image 2.5 Sunburst（細かい修正向き）'],
+  ['gpt-image-2.6-flare','GPT Image 2.6 Flare（試験的）'],
+  ['gpt-image-2.6-sunburst','GPT Image 2.6 Sunburst（試験的）']
+];
+const DRAW_STYLE_LABELS={normal:'通常アニメ調',chibiPop:'ちびキャラ① ポップ',chibiSoft:'ちびキャラ② ふんわり'};
+const DRAW_SIZE_LABELS={'1024x1536':'縦長','1024x1024':'正方形','1536x1024':'横長'};
+let currentDrawRoomId=null;
+let drawSetupState=null;   /* {roomId|null, seedImageId|null, cast} */
+let drawAttachRefs=[];      /* 今回だけの資料（保存しない） */
+let drawBusy=false;
+let drawSelecting=false, drawSelected=new Set();
+let drawThumbUrls=[], drawChatUrls=[];
+
+function drawRooms(){ if(!Array.isArray(store.drawRooms)) store.drawRooms=[]; return store.drawRooms; }
+function drawRoomById(id){ return drawRooms().find(r=>r.id===id)||null; }
+function currentDrawRoom(){ return drawRoomById(currentDrawRoomId); }
+function drawPersonaName(room){
+  if(!room||room.persona==='assistant') return 'お絵かきアシスタント';
+  const c=characterById(room.persona);
+  return c?(c.name||'キャラ'):'お絵かきアシスタント';
+}
+function drawRefKey(r){
+  if(r.id==='guest') return 'guest:'+r.guestId+':'+r.order;
+  if(r.id==='extra') return null;
+  return r.id;
+}
+function blobToDataUrl(blob){
+  return new Promise((resolve,reject)=>{
+    const fr=new FileReader();
+    fr.onload=()=>resolve(fr.result);
+    fr.onerror=()=>reject(fr.error||new Error('read'));
+    fr.readAsDataURL(blob);
+  });
+}
+function choiceDlg(msg,buttons){
+  return new Promise(res=>{
+    $('choiceMsg').textContent=msg;
+    const wrap=$('choiceBtns'); wrap.innerHTML='';
+    const done=v=>{ $('choiceWrap').classList.remove('open'); res(v); };
+    buttons.forEach(b=>{
+      const btn=document.createElement('button'); btn.type='button';
+      btn.textContent=b.label; if(b.cls) btn.className=b.cls;
+      btn.addEventListener('click',()=>done(b.value));
+      wrap.appendChild(btn);
+    });
+    const ca=document.createElement('button'); ca.type='button'; ca.className='cancel'; ca.textContent='キャンセル';
+    ca.addEventListener('click',()=>done(null)); wrap.appendChild(ca);
+    $('choiceWrap').classList.add('open');
+  });
+}
+
+/* ---------- ルーム一覧 ---------- */
+function openDrawRooms(){
+  ['imageGeneratePanel','genViewerPanel','imageLibraryPanel'].forEach(id=>$(id).classList.remove('open'));
+  drawSelecting=false; drawSelected.clear();
+  $('drawRoomsPanel').classList.add('open');
+  renderDrawRooms();
+}
+function drawRoomImageIds(room){
+  const ids=[];
+  (room.messages||[]).forEach(m=>(m.imageIds||[]).forEach(id=>ids.push(id)));
+  return ids;
+}
+function drawUpdateSelectUi(){
+  $('btnDrawSelectMode').textContent=drawSelecting?'選ぶのをやめる':'選んで削除';
+  const del=$('btnDrawDeleteSelected');
+  del.style.display=drawSelecting?'block':'none';
+  del.textContent=drawSelected.size?'選んだ'+drawSelected.size+'個を削除':'削除するルームを選んでね';
+  del.disabled=!drawSelected.size;
+  $('drawRoomList').classList.toggle('draw-selecting',drawSelecting);
+}
+async function renderDrawRooms(){
+  const wrap=$('drawRoomList');
+  drawThumbUrls.forEach(u=>URL.revokeObjectURL(u)); drawThumbUrls=[];
+  const q=$('drawRoomSearch').value.trim().toLowerCase();
+  let rooms=drawRooms().slice().sort((a,b)=>(b.updated||0)-(a.updated||0));
+  if(q) rooms=rooms.filter(r=>((r.title||'')+' '+(r.messages||[]).map(m=>m.text||'').join(' ')).toLowerCase().includes(q));
+  const ids=new Set(drawRooms().map(r=>r.id));
+  drawSelected.forEach(id=>{ if(!ids.has(id)) drawSelected.delete(id); });
+  wrap.innerHTML='';
+  if(!rooms.length){
+    const e=document.createElement('div'); e.className='gen-empty';
+    e.textContent=drawRooms().length?'該当するルームがないよ':'右上の＋から、お絵かきルームを作ってね';
+    wrap.appendChild(e);
+  }
+  for(const r of rooms){
+    const item=document.createElement('button'); item.type='button';
+    item.className='draw-room'+(drawSelected.has(r.id)?' selected':'');
+    const th=document.createElement('div'); th.className='dr-thumb'; th.textContent='🎨';
+    const body=document.createElement('div'); body.className='dr-body';
+    const t=document.createElement('div'); t.className='dr-title'; t.textContent=r.title||'お絵かきルーム';
+    const imgs=drawRoomImageIds(r);
+    const meta=document.createElement('div'); meta.className='dr-meta';
+    meta.textContent=genFormatDate(r.updated||r.created)+'・イラスト'+imgs.length+'枚・'+drawPersonaName(r);
+    body.appendChild(t); body.appendChild(meta);
+    const chk=document.createElement('span'); chk.className='dr-check'; chk.textContent='✓';
+    item.appendChild(th); item.appendChild(body); item.appendChild(chk);
+    item.addEventListener('click',()=>{
+      if(drawSelecting){
+        if(drawSelected.has(r.id)) drawSelected.delete(r.id); else drawSelected.add(r.id);
+        item.classList.toggle('selected',drawSelected.has(r.id));
+        drawUpdateSelectUi();
+      }else openDrawRoom(r.id);
+    });
+    wrap.appendChild(item);
+    const lastId=imgs[imgs.length-1];
+    if(lastId){
+      imageDbGet('generated',lastId).then(rec=>{
+        if(!rec||!rec.blob||!th.isConnected) return;
+        const url=URL.createObjectURL(rec.blob); drawThumbUrls.push(url);
+        th.textContent=''; const im=document.createElement('img'); im.src=url; im.alt=''; th.appendChild(im);
+      }).catch(()=>{});
+    }
+  }
+  drawUpdateSelectUi();
+}
+async function deleteDrawRooms(roomIds){
+  const rooms=roomIds.map(drawRoomById).filter(Boolean);
+  if(!rooms.length) return false;
+  const imgIds=[].concat(...rooms.map(drawRoomImageIds));
+  const label=rooms.length===1?'ルーム「'+(rooms[0].title||'お絵かきルーム')+'」':'選んだ'+rooms.length+'個のルーム';
+  const choice=await choiceDlg(label+'を削除する？\n'+(imgIds.length?'このルームで作ったイラストは'+imgIds.length+'枚あるよ。イラストとプロンプトは「生成したイラスト一覧」に残しておけるよ。':''),
+    imgIds.length
+      ?[{label:'ルームだけ削除（イラストは残す）',value:'room',cls:'danger'},{label:'イラストも一緒に削除',value:'all'}]
+      :[{label:'削除する',value:'room',cls:'danger'}]);
+  if(!choice) return false;
+  if(choice==='all'){
+    for(const id of imgIds){ try{ await imageDbDelete('generated',id); }catch(e){} }
+  }
+  const del=new Set(rooms.map(r=>r.id));
+  store.drawRooms=drawRooms().filter(r=>!del.has(r.id));
+  if(del.has(currentDrawRoomId)) currentDrawRoomId=null;
+  save();
+  renderChat();
+  toast(choice==='all'?'ルームとイラストを削除しました':'ルームを削除しました（イラストは一覧に残ってるよ）');
+  return true;
+}
+
+/* ---------- ルームの設定（新規・変更） ---------- */
+function drawDefaults(){
+  const last=drawRooms().slice().sort((a,b)=>(b.updated||0)-(a.updated||0))[0];
+  return {
+    persona:last?last.persona:'assistant',
+    chatModel:last?last.chatModel:DRAW_CHAT_DEFAULT_MODEL,
+    imageModel:last?last.imageModel:'gpt-image-2.5-flare',
+    style:last?last.style:($('imageStyle').value||'normal'),
+    size:last?last.size:($('imageSize').value||'1024x1536'),
+    quality:last?last.quality:'medium',
+    stripReal:last?last.stripReal!==false:store.imageStripReal!==false,
+    cast:last&&last.cast?JSON.parse(JSON.stringify(last.cast)):getCast()
+  };
+}
+function fillSelect(sel,pairs,value){
+  sel.innerHTML='';
+  pairs.forEach(([v,l])=>{ const o=document.createElement('option'); o.value=v; o.textContent=l; sel.appendChild(o); });
+  if(value!=null){
+    if(![...sel.options].some(o=>o.value===value)){ const o=document.createElement('option'); o.value=value; o.textContent=value; sel.appendChild(o); }
+    sel.value=value;
+  }
+}
+async function renderDrawCast(){
+  const wrap=$('drawCastList'); wrap.innerHTML='';
+  const guests=await loadGuests();
+  const c=drawSetupState.cast;
+  const ids=new Set(guests.map(g=>g.id));
+  c.guests=(c.guests||[]).filter(id=>ids.has(id));
+  const items=[{key:'mii',label:'みい',on:c.mii!==false},{key:'piko',label:'ぴこ',on:c.piko!==false}]
+    .concat(guests.map(g=>({key:'g:'+g.id,label:g.name||'友達',on:c.guests.includes(g.id)})));
+  items.forEach(it=>{
+    const lab=document.createElement('label'); lab.className='cast-chip'+(it.on?' on':'');
+    const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=it.on;
+    const sp=document.createElement('span'); sp.textContent=it.label;
+    lab.appendChild(cb); lab.appendChild(sp);
+    cb.addEventListener('change',()=>{
+      if(it.key==='mii') c.mii=cb.checked;
+      else if(it.key==='piko') c.piko=cb.checked;
+      else{ const gid=it.key.slice(2); c.guests=c.guests.filter(x=>x!==gid); if(cb.checked) c.guests.push(gid); }
+      lab.classList.toggle('on',cb.checked);
+    });
+    wrap.appendChild(lab);
+  });
+}
+let drawSeedUrl=null;
+async function openDrawSetup(roomId,opts){
+  opts=opts||{};
+  const room=roomId?drawRoomById(roomId):null;
+  const d=room?{persona:room.persona,chatModel:room.chatModel,imageModel:room.imageModel,style:room.style,size:room.size,quality:room.quality,stripReal:room.stripReal!==false,cast:JSON.parse(JSON.stringify(room.cast||getCast()))}:drawDefaults();
+  if(!room&&opts.seed){
+    if(opts.seed.style) d.style=opts.seed.style;
+    if(opts.seed.size) d.size=opts.seed.size;
+  }
+  drawSetupState={roomId:room?room.id:null,seedImageId:opts.seed?opts.seed.id:null,cast:d.cast};
+  $('drawSetupTitle').textContent=room?'ルームの設定':'新しいお絵かきルーム';
+  $('btnDrawSetupSave').textContent=room?'設定を保存':'このルームで始める';
+  fillSelect($('drawPersona'),[['assistant','普通のアシスタント']].concat((store.characters||[]).map(c=>[c.id,'キャラ：'+(c.name||'キャラ')])),d.persona);
+  fillSelect($('drawChatModel'),(PRESET_MODELS.openai||[]).map(m=>[m,MODEL_LABELS[m]||m]),d.chatModel);
+  fillSelect($('drawImageModel'),DRAW_IMAGE_MODELS,d.imageModel);
+  $('drawStyle').value=d.style; $('drawSize').value=d.size; $('drawQuality').value=d.quality;
+  $('drawStripReal').checked=d.stripReal;
+  if(drawSeedUrl){ URL.revokeObjectURL(drawSeedUrl); drawSeedUrl=null; }
+  if(opts.seed&&opts.seed.blob){
+    drawSeedUrl=URL.createObjectURL(opts.seed.blob);
+    $('drawSeedImg').src=drawSeedUrl; $('drawSeedBox').style.display='block';
+  }else{ $('drawSeedBox').style.display='none'; $('drawSeedImg').removeAttribute('src'); }
+  await renderDrawCast();
+  $('drawSetupPanel').classList.add('open');
+}
+$('btnDrawSetupSave').addEventListener('click',()=>{
+  const st=drawSetupState; if(!st) return;
+  const vals={
+    persona:$('drawPersona').value,chatModel:$('drawChatModel').value,imageModel:$('drawImageModel').value,
+    style:$('drawStyle').value,size:$('drawSize').value,quality:$('drawQuality').value,
+    stripReal:$('drawStripReal').checked,cast:JSON.parse(JSON.stringify(st.cast))
+  };
+  if(!vals.cast.mii&&!vals.cast.piko&&!(vals.cast.guests||[]).length){ toast('登場するキャラを1人以上選んでね'); return; }
+  if(st.roomId){
+    const room=drawRoomById(st.roomId); if(!room) return;
+    Object.assign(room,vals); room.updated=Date.now(); save();
+    $('drawSetupPanel').classList.remove('open');
+    renderDrawChat(); toast('設定を保存しました');
+  }else{
+    const room=Object.assign({id:'draw_'+uid(),title:'新しいお絵かき',titleAuto:true,created:Date.now(),updated:Date.now(),
+      lastResponseId:null,sentRefKeys:[],seedImageId:st.seedImageId||null,seedSent:false,messages:[]},vals);
+    drawRooms().push(room); save();
+    $('drawSetupPanel').classList.remove('open');
+    openDrawRoom(room.id);
+  }
+  if(drawSeedUrl){ URL.revokeObjectURL(drawSeedUrl); drawSeedUrl=null; }
+});
+
+/* ---------- チャット画面 ---------- */
+function openDrawRoom(id){
+  currentDrawRoomId=id;
+  drawAttachRefs.forEach(x=>{ if(x.url) URL.revokeObjectURL(x.url); }); drawAttachRefs=[]; renderDrawAttach();
+  $('drawInput').value='';
+  $('drawChatPanel').classList.add('open');
+  renderDrawChat();
+}
+function drawInfoText(room){
+  const cast=[];
+  if(room.cast){ if(room.cast.mii!==false) cast.push('みい'); if(room.cast.piko!==false) cast.push('ぴこ'); }
+  const gn=(room.cast&&room.cast.guests||[]).length;
+  return '担当：'+drawPersonaName(room)+'／'+(DRAW_STYLE_LABELS[room.style]||room.style)+'・'+(DRAW_SIZE_LABELS[room.size]||room.size)+'・'+(IMAGE_QUALITY_LABELS[room.quality]||room.quality)
+    +'／'+(cast.join('・')||'')+(gn?'＋友達'+gn+'人':'')+'／'+room.imageModel;
+}
+function renderDrawChat(){
+  const room=currentDrawRoom(); if(!room) return;
+  $('drawChatTitle').textContent=room.title||'お絵かきルーム';
+  $('drawChatInfo').textContent=drawInfoText(room);
+  drawChatUrls.forEach(u=>URL.revokeObjectURL(u)); drawChatUrls=[];
+  const area=$('drawChatArea'); area.innerHTML='';
+  if(!room.messages.length){
+    const e=document.createElement('div'); e.className='draw-empty';
+    e.textContent=room.seedImageId
+      ?'このイラストについて、どうしたいか話しかけてね。\n例：「この続きを描いて」「漫画にして」「マフラーを白にして」'
+      :'どんなイラストを描きたいか話しかけてね。\n例：「クリスマスの街を歩く二人を描いて」';
+    e.style.whiteSpace='pre-wrap';
+    area.appendChild(e);
+  }
+  const pname=drawPersonaName(room);
+  room.messages.forEach(m=>{
+    const div=document.createElement('div'); div.className='msg '+(m.role==='user'?'user':'assistant');
+    const b=document.createElement('div'); b.className='bubble';
+    if(m.role!=='user'){ const n=document.createElement('div'); n.className='name'; n.textContent=pname; b.appendChild(n); }
+    const t=document.createElement('div'); t.textContent=m.text||''; b.appendChild(t);
+    if(m.attachCount){ const a=document.createElement('div'); a.className='draw-note'; a.textContent='📎 資料'+m.attachCount+'枚（資料は保存しないよ）'; b.appendChild(a); }
+    (m.imageIds||[]).forEach(iid=>{
+      const holder=document.createElement('div'); b.appendChild(holder);
+      imageDbGet('generated',iid).then(rec=>{
+        if(!holder.isConnected) return;
+        if(!rec||!rec.blob){ holder.className='draw-note'; holder.textContent='（この画像は削除されました）'; return; }
+        const url=URL.createObjectURL(rec.blob); drawChatUrls.push(url);
+        const im=document.createElement('img'); im.className='draw-img'; im.src=url; im.alt='生成したイラスト';
+        im.addEventListener('click',()=>openGenViewer(rec));
+        holder.appendChild(im);
+      }).catch(()=>{});
+    });
+    if(m.note){ const n=document.createElement('div'); n.className='draw-note'; n.textContent=m.note; b.appendChild(n); }
+    if(m.cost&&typeof m.cost.usd==='number'){
+      const c=document.createElement('div'); c.className='draw-cost';
+      c.textContent='今回：'+imageUsdText(m.cost.usd)+(m.cost.imageEstimated?'（画像の分は推定）':'');
+      b.appendChild(c);
+    }
+    div.appendChild(b); area.appendChild(div);
+  });
+  area.scrollTop=area.scrollHeight;
+  $('drawSendBtn').disabled=drawBusy;
+  $('drawTyping').classList.toggle('on',drawBusy&&currentDrawRoomId===room.id);
+}
+$('btnDrawChatBack').addEventListener('click',()=>{
+  $('drawChatPanel').classList.remove('open');
+  drawChatUrls.forEach(u=>URL.revokeObjectURL(u)); drawChatUrls=[];
+  if($('drawRoomsPanel').classList.contains('open')) renderDrawRooms();
+});
+$('btnDrawRoomSettings').addEventListener('click',()=>{ if(currentDrawRoomId) openDrawSetup(currentDrawRoomId); });
+$('drawChatTitle').addEventListener('click',async()=>{
+  const room=currentDrawRoom(); if(!room) return;
+  const v=await promptDlg('ルームの名前',room.title||'','保存');
+  if(v==null) return;
+  room.title=v.trim()||room.title; room.titleAuto=false; room.updated=Date.now(); save(); renderDrawChat();
+});
+
+/* ---------- 今回だけの資料（チャット） ---------- */
+function renderDrawAttach(){
+  const wrap=$('drawAttachList'); wrap.innerHTML='';
+  drawAttachRefs.forEach((x,i)=>{
+    const row=document.createElement('div'); row.className='extra-item';
+    const img=document.createElement('img'); img.src=x.url; img.alt='資料';
+    const body=document.createElement('div'); body.className='ex-body';
+    const sel=document.createElement('select');
+    Object.entries(EXTRA_KINDS).forEach(([k,v])=>{ const o=document.createElement('option'); o.value=k; o.textContent=v; sel.appendChild(o); });
+    sel.value=x.kind; sel.addEventListener('change',()=>{ x.kind=sel.value; });
+    const memo=document.createElement('input'); memo.type='text'; memo.placeholder='メモ（例：この服をみいに着せて）'; memo.value=x.memo||'';
+    memo.addEventListener('input',()=>{ x.memo=memo.value.trim(); });
+    body.appendChild(sel); body.appendChild(memo);
+    const del=document.createElement('button'); del.type='button'; del.className='ex-del'; del.textContent='✕';
+    del.addEventListener('click',()=>{ if(x.url) URL.revokeObjectURL(x.url); drawAttachRefs.splice(i,1); renderDrawAttach(); });
+    row.appendChild(img); row.appendChild(body); row.appendChild(del);
+    wrap.appendChild(row);
+  });
+}
+$('btnDrawAttach').addEventListener('click',()=>{
+  if(drawAttachRefs.length>=MAX_EXTRAS){ toast('資料は3枚までだよ'); return; }
+  $('drawAttachFile').click();
+});
+$('drawAttachFile').addEventListener('change',e=>{
+  const file=e.target.files&&e.target.files[0]; e.target.value='';
+  if(!file) return;
+  if(!file.type.startsWith('image/')){ toast('画像ファイルを選んでね'); return; }
+  if(file.size>15*1024*1024){ toast('画像は15MB以下にしてね'); return; }
+  drawAttachRefs.push({id:'dx_'+uid(),blob:file,name:file.name||'資料',kind:'outfit',memo:'',url:URL.createObjectURL(file)});
+  renderDrawAttach();
+});
+
+/* ---------- 送信 ---------- */
+function drawStyleText(style,ss){ return style==='normal'?ss.normal:style==='chibiPop'?ss.chibiPop:ss.chibiSoft; }
+async function loadStyleSettings(){
+  const settings=await imageDbGet('settings','styles').catch(()=>null)||{};
+  return {
+    normal:typeof settings.normal==='string'?settings.normal:DEFAULT_NORMAL_STYLE,
+    chibiPop:typeof settings.chibiPop==='string'?settings.chibiPop:DEFAULT_CHIBI_POP_STYLE,
+    chibiSoft:typeof settings.chibiSoft==='string'?settings.chibiSoft:DEFAULT_CHIBI_SOFT_STYLE
+  };
+}
+function buildDrawInstructions(room,ctx,ss){
+  const userName=(store.userName||'みい').trim();
+  let persona;
+  if(room.persona==='assistant'){
+    persona='You are a friendly illustration assistant helping '+userName+' make illustrations. Always reply in Japanese with a gentle, casual tone (sentence endings like 「ね」「よ」). Call the user 「'+userName+'」. Keep replies short: one to three sentences.';
+  }else{
+    const c=characterById(room.persona);
+    const sys=c?(c.system||'')+(c.knowledge&&c.knowledge.trim()?'\n\n【ナレッジ】\n'+c.knowledge:''):'';
+    persona='Stay in character as described below while helping the user make illustrations. Reply in Japanese, in character, but keep replies short (one to three sentences) because the illustration is the main focus.\n\n--- CHARACTER ---\n'+sys+'\n--- END CHARACTER ---';
+  }
+  const styleBlocks=['normal','chibiPop','chibiSoft'].map(st=>{
+    const txt=drawStyleText(st,ss);
+    const chibi=chibiProportionRule(st,txt,false);
+    return '['+DRAW_STYLE_LABELS[st]+' / '+st+']\n'+txt+(chibi?'\n'+chibi:'');
+  }).join('\n\n');
+  return [
+    persona,
+    '=== HOW TO MAKE ILLUSTRATIONS ===',
+    '- When the user asks to draw, redraw, change, continue, arrange, or turn a picture into a manga, call the image_generation tool. If the request is unclear, ask one short question, but prefer drawing.',
+    '- Write the image prompt in English and make it self-contained: include the scene, the CHARACTERS block, the STYLE RULES of the selected style (copy the key points), and the no-photo rule.',
+    '- Small changes to the latest picture ("change the scarf color", "make her smile"): edit the latest generated image and keep everything else the same.',
+    '- Continuations, manga versions, big arrangements or style changes: create a NEW image. Use the previous picture only as a reference for outfits, setting and atmosphere; composition and poses may change freely.',
+    '- Manga: clear panel borders, several panels, readable flow. Leave speech bubbles empty unless the user gives the exact words.',
+    '- If the user asks for another style (e.g. 「ちびキャラ②にして」), switch to that style\'s rules below.',
+    '- After drawing, add one or two short sentences in Japanese about the picture. Do not paste the English prompt into your reply.',
+    '- The user cannot change the image size by chat. If they ask for another size, tell them to change it in the room settings (⚙️).',
+    'CURRENT SETTINGS: style = '+DRAW_STYLE_LABELS[room.style]+' ('+room.style+'), size = '+(DRAW_SIZE_LABELS[room.size]||room.size)+'.',
+    castPromptLines(ctx.names,ctx.guests),
+    'All characters must be drawn in ONE consistent art style (the selected STYLE RULES), even if their reference images use different art styles. Reference images are for identity only (face, hair, eye color, outfit).',
+    NO_PHOTO_RULE,
+    '=== STYLE RULES ===\n'+styleBlocks
+  ].filter(Boolean).join('\n');
+}
+async function drawRecapText(room){
+  const recent=room.messages.slice(-9,-1).map(m=>(m.role==='user'?'User: ':'Assistant: ')+(m.text||'')+((m.imageIds||[]).length?' [an illustration was generated]':''));
+  return recent.length?'(Earlier conversation summary, for context)\n'+recent.join('\n'):'';
+}
+function parseSafety(err,message){
+  const isSafety=err.code==='moderation_blocked'||/safety system|moderation/i.test(String(err.message||''))||/moderation/i.test(String(err.type||''));
+  if(!isSafety) return null;
+  const md=err.moderation_details||{};
+  const stage=String(md.moderation_stage||'').toLowerCase();
+  let cats=Array.isArray(md.categories)?md.categories.slice():[];
+  const mm=String(message).match(/safety_violations=\[([^\]]*)\]/);
+  if(!cats.length&&mm) cats=mm[1].split(',').map(x=>x.trim()).filter(Boolean);
+  const CAT_JP={sexual:'性的な内容',violence:'暴力的な内容',harassment:'嫌がらせ',hate:'差別的な内容','self-harm':'自傷',self_harm:'自傷',minors:'未成年に関わる内容',illicit:'違法な内容',public_figure:'実在の人物',copyright:'著作権'};
+  return {stage,cats,catText:cats.length?cats.map(c=>CAT_JP[c]||c).join('・')+'の可能性':'内容の判定'};
+}
+function drawImageEstimateUsd(room){
+  const last=[...(store.imageUsage||[])].reverse().find(u=>!u.blocked&&!u.estimated&&u.kind!=='chat'&&u.model===room.imageModel&&u.size===room.size&&u.quality===room.quality)
+    ||[...(store.imageUsage||[])].reverse().find(u=>!u.blocked&&!u.estimated&&u.kind!=='chat'&&u.size===room.size&&u.quality===room.quality);
+  if(last) return last.usd;
+  return (IMAGE_SAMPLE_OUTPUT_TOKENS[room.quality]||IMAGE_SAMPLE_OUTPUT_TOKENS.high)*imageRateOf(room.imageModel).imageOutput/1e6;
+}
+function addUsageTotals(usd,inTok,outTok){
+  store.usage=store.usage||{inTok:0,outTok:0,usd:0};
+  store.usage.usd+=usd; store.usage.inTok+=inTok||0; store.usage.outTok+=outTok||0;
+  store.usageByProv=store.usageByProv||{};
+  const pu=store.usageByProv.openai=store.usageByProv.openai||{inTok:0,outTok:0,usd:0};
+  pu.usd+=usd; pu.inTok+=inTok||0; pu.outTok+=outTok||0;
+}
+async function sendDrawMessage(){
+  const room=currentDrawRoom(); if(!room||drawBusy) return;
+  const raw=$('drawInput').value.trim();
+  const attaches=drawAttachRefs.slice();
+  if(!raw&&!attaches.length){ $('drawInput').focus(); return; }
+  const apiKey=keyOf('openai');
+  if(!apiKey){ toast('設定でOpenAIのAPIキーを入れてね'); return; }
+  /* 実写っぽい言葉を外す（表示と記録は元の文章） */
+  let sendText=raw, removed=[];
+  if(raw&&room.stripReal!==false){ const st=stripRealWords(raw); sendText=st.text; removed=st.removed; }
+  const userMsg={role:'user',text:raw||'（資料を送ったよ）',attachCount:attaches.length,ts:Date.now()};
+  if(removed.length) userMsg.note='🚫 外した言葉：'+removed.join('、');
+  room.messages.push(userMsg);
+  if(room.titleAuto&&raw){ room.title=raw.replace(/\s+/g,' ').slice(0,24); room.titleAuto=false; }
+  room.updated=Date.now(); save();
+  $('drawInput').value='';
+  drawAttachRefs=[]; renderDrawAttach();
+  drawBusy=true; renderDrawChat();
+  const roomId=room.id;
+  try{
+    await drawSendTurn(room,sendText||'（資料を見てね）',attaches,apiKey,false);
+  }catch(err){
+    const r2=drawRoomById(roomId);
+    if(r2){
+      r2.messages.push({role:'assistant',text:err.safety?err.message:'うまく送れなかったよ：'+err.message,ts:Date.now(),cost:err.cost||null});
+      r2.updated=Date.now(); save();
+    }
+  }finally{
+    attaches.forEach(x=>{ if(x.url) URL.revokeObjectURL(x.url); });
+    drawBusy=false;
+    if(currentDrawRoomId===roomId) renderDrawChat();
+    renderImageMonthSummary();
+  }
+}
+async function drawSendTurn(room,text,attaches,apiKey,isRetry){
+  const ctx=await collectAllRefs(room.style,true,room.cast,[]);
+  if(!ctx.names.length) throw new Error('登場するキャラを1人以上選んでね（⚙️から変えられるよ）');
+  const fresh=!room.lastResponseId;
+  const content=[];
+  /* 参考画像：まだ送っていないものだけ（会話の記録はOpenAI側に残る） */
+  const sent=new Set(fresh?[]:(room.sentRefKeys||[]));
+  const newRefs=ctx.refs.filter(r=>{ const k=drawRefKey(r); return k&&!sent.has(k); });
+  if(fresh){
+    const recap=await drawRecapText(room);
+    if(recap) content.push({type:'input_text',text:recap});
+  }
+  for(const r of newRefs){
+    const p=await prepareRefForSend(r);
+    content.push({type:'input_text',text:'Reference image: '+r.label});
+    content.push({type:'input_image',image_url:await blobToDataUrl(p.blob)});
+  }
+  /* 相談を始めたイラスト／記録が切れた時は最新のイラスト */
+  let currentImgId=null;
+  if(fresh){
+    const ids=drawRoomImageIds(room);
+    currentImgId=ids.length?ids[ids.length-1]:(room.seedImageId||null);
+  }
+  if(currentImgId){
+    const rec=await imageDbGet('generated',currentImgId);
+    if(rec&&rec.blob){
+      const p=await prepareRefForSend({id:'current',blob:rec.blob,name:'current'});
+      content.push({type:'input_text',text:'CURRENT ILLUSTRATION (the latest picture in this conversation; edit it or use it as a reference as the user asks):'});
+      content.push({type:'input_image',image_url:await blobToDataUrl(p.blob)});
+    }
+  }
+  for(const x of attaches){
+    const rule={outfit:'OUTFIT reference. Use only the clothing design, colors and details. Do not copy the person, face or body shown in it.',
+      place:'LOCATION / BACKGROUND reference. Use the place, scenery and atmosphere for the background.',
+      item:'FOOD / PROP reference. Include this item in the picture.',
+      pose:'POSE reference. Use only the pose and gesture. Do not copy the person, face, body or clothes shown in it.',
+      other:'additional reference material.'}[x.kind]||'additional reference material.';
+    const p=await prepareRefForSend(x);
+    content.push({type:'input_text',text:'Attached by the user: '+rule+(x.memo?' Note from the user: '+x.memo:'')+' Even if it is a photo, draw everything as a 2D illustration.'});
+    content.push({type:'input_image',image_url:await blobToDataUrl(p.blob)});
+  }
+  content.push({type:'input_text',text:text});
+  const body={
+    model:room.chatModel||DRAW_CHAT_DEFAULT_MODEL,
+    instructions:buildDrawInstructions(room,ctx,await loadStyleSettings()),
+    input:[{role:'user',content}],
+    tools:[{type:'image_generation',model:room.imageModel,size:room.size,quality:room.quality}],
+    store:true
+  };
+  if(!fresh) body.previous_response_id=room.lastResponseId;
+  const res=await fetch('https://api.openai.com/v1/responses',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','Authorization':'Bearer '+apiKey},
+    body:JSON.stringify(body)
+  });
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok){
+    const err=data&&data.error||{};
+    const message=err.message||('HTTP '+res.status);
+    /* 前の会話の記録が見つからない時は、記録なしでやり直す */
+    if(!fresh&&!isRetry&&(/previous[_ ]response/i.test(message)||err.param==='previous_response_id')){
+      room.lastResponseId=null; room.sentRefKeys=[]; save();
+      return drawSendTurn(room,text,attaches,apiKey,true);
+    }
+    const sf=parseSafety(err,message);
+    if(sf){
+      let usd=0, estimated=false, costText='';
+      if(sf.stage==='input') costText='入力の段階で止まったので、料金はかかっていないはずだよ';
+      else{ usd=drawImageEstimateUsd(room); estimated=true; costText=(sf.stage==='output'?'描いたあとの段階で止まったので、':'止まった段階がわからないので、')+'料金がかかった可能性があるよ（推定'+imageUsdText(usd)+'として記録）'; }
+      store.imageUsage=store.imageUsage||[];
+      store.imageUsage.push({ts:Date.now(),id:null,model:room.imageModel,size:room.size,quality:room.quality,via:'chat',blocked:true,stage:sf.stage||'unknown',categories:sf.cats,estimated,textIn:0,imageIn:0,out:0,usd});
+      if(usd>0) addUsageTotals(usd,0,0);
+      save();
+      const e2=new Error('🛡️ セーフティで止まったよ（理由：'+sf.catText+'）。'+costText+'。服装や言葉を見直してもう一度試してみてね。');
+      e2.safety=true; e2.cost={usd,imageEstimated:estimated};
+      throw e2;
+    }
+    throw new Error(message);
+  }
+  /* ---- 成功 ---- */
+  const out=Array.isArray(data.output)?data.output:[];
+  const texts=[];
+  out.filter(o=>o&&o.type==='message').forEach(o=>(o.content||[]).forEach(c=>{ if(c&&(c.type==='output_text'||c.type==='text')&&c.text) texts.push(c.text); }));
+  const calls=out.filter(o=>o&&o.type==='image_generation_call');
+  /* 会話モデルの料金 */
+  const pr=priceOf('openai::'+(room.chatModel||DRAW_CHAT_DEFAULT_MODEL))||{inP:0,outP:0};
+  const u=data.usage||{};
+  const chatIn=Number(u.input_tokens)||0, chatOut=Number(u.output_tokens)||0;
+  const chatUsd=(chatIn*pr.inP+chatOut*pr.outP)/1e6;
+  let totalUsd=chatUsd, imageEstimated=false;
+  const imageIds=[], notes=[];
+  const userTexts=room.messages.filter(m=>m.role==='user').map(m=>m.text).filter(Boolean);
+  for(const call of calls){
+    if(!call.result){ notes.push(call.status==='failed'?'画像を作れなかったみたい（セーフティや混雑の可能性があるよ）':'画像が返ってこなかったよ'); continue; }
+    const blob=base64ToBlob(call.result,'image/png');
+    const id='gen_'+uid();
+    const createdAt=Date.now();
+    const exact=calcImageUsage(room.imageModel,call.usage||(data.tool_usage&&data.tool_usage.image_gen)||null);
+    const usd=exact?exact.usd:drawImageEstimateUsd(room);
+    if(!exact) imageEstimated=true;
+    const cost=exact?exact:{textIn:0,imageIn:0,out:0,usd};
+    const record={id,blob,type:'image/png',prompt:userTexts[0]||'',rootPrompt:userTexts[0]||'',editHistory:userTexts.slice(1),
+      toolPrompt:call.revised_prompt||'',via:'chat',roomId:room.id,parentId:null,
+      model:room.imageModel,size:room.size,quality:room.quality,style:room.style,created:createdAt,cost:Object.assign({},cost,{estimated:!exact})};
+    await imageDbPut('generated',record);
+    store.imageUsage=store.imageUsage||[];
+    store.imageUsage.push({ts:createdAt,id,model:room.imageModel,size:room.size,quality:room.quality,via:'chat',estimated:!exact,
+      textIn:cost.textIn,imageIn:cost.imageIn,out:cost.out,usd});
+    addUsageTotals(usd,cost.textIn+cost.imageIn,cost.out);
+    totalUsd+=usd;
+    imageIds.push(id);
+  }
+  if(chatUsd>0){
+    store.imageUsage=store.imageUsage||[];
+    store.imageUsage.push({ts:Date.now(),id:null,kind:'chat',model:room.chatModel,usd:chatUsd,textIn:chatIn,imageIn:0,out:chatOut});
+    addUsageTotals(chatUsd,chatIn,chatOut);
+  }
+  room.lastResponseId=data.id||null;
+  const keys=new Set(fresh?[]:(room.sentRefKeys||[]));
+  newRefs.forEach(r=>{ const k=drawRefKey(r); if(k) keys.add(k); });
+  room.sentRefKeys=[...keys];
+  room.messages.push({role:'assistant',text:texts.join('\n').trim()||(imageIds.length?'できたよ！':'（返事がありませんでした）'),
+    imageIds,note:notes.join('\n')||(isRetry?'前の会話の記録が切れていたから、最新のイラストを渡して続けたよ':''),
+    ts:Date.now(),cost:{usd:totalUsd,imageEstimated:imageEstimated&&imageIds.length>0}});
+  room.updated=Date.now();
+  save();
+}
+$('drawSendBtn').addEventListener('click',sendDrawMessage);
+$('drawRoomSearch').addEventListener('input',renderDrawRooms);
+$('btnNewDrawRoom').addEventListener('click',()=>openDrawSetup(null));
+$('btnDrawSelectMode').addEventListener('click',()=>{ drawSelecting=!drawSelecting; if(!drawSelecting) drawSelected.clear(); renderDrawRooms(); });
+$('btnDrawDeleteSelected').addEventListener('click',async()=>{
+  if(!drawSelected.size) return;
+  if(await deleteDrawRooms([...drawSelected])){ drawSelected.clear(); drawSelecting=false; }
+  renderDrawRooms();
+});
+$('btnOpenDrawChat').addEventListener('click',openDrawRooms);
+$('btnGenConsult').addEventListener('click',async()=>{
+  if(!genViewerRecord) return;
+  const r=genViewerRecord;
+  closeGenViewer();
+  ['genViewerPanel','imageLibraryPanel','imageGeneratePanel','drawChatPanel'].forEach(id=>$(id).classList.remove('open'));
+  $('drawRoomsPanel').classList.add('open'); renderDrawRooms();
+  await openDrawSetup(null,{seed:{id:r.id,blob:r.blob,style:r.style,size:r.size}});
+});
+$('btnGenCopyToolPrompt').addEventListener('click',async()=>{
+  if(!genViewerRecord||!genViewerRecord.toolPrompt) return;
+  toast(await copyTextToClipboard(genViewerRecord.toolPrompt)?'画像用のプロンプトをコピーしました':'コピーできませんでした');
+});
+
 </script>
 </body>
 </html>
