@@ -226,7 +226,7 @@ header .title .model{font-size:11px;color:var(--sub)}
 .gen-item.selected .gen-check{background:var(--accent);border-color:var(--accent)}
 .gen-empty{grid-column:1/-1;text-align:center;color:var(--sub);font-size:12px;padding:20px 0}
 #genViewerImg{width:100%;max-height:60vh;object-fit:contain;border-radius:14px;background:var(--bg);display:block;margin-bottom:10px}
-#genViewerMeta{font-size:11px;color:var(--sub);line-height:1.6;margin-bottom:8px}
+#genViewerMeta{font-size:11px;color:var(--sub);line-height:1.6;margin-bottom:8px;white-space:pre-wrap}
 #genViewerPrompt{font-size:13px;line-height:1.7;background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:14px;white-space:pre-wrap;word-break:break-word}
 .chat-img-deleted{font-size:11px;color:var(--sub);margin-top:6px}
 
@@ -395,7 +395,8 @@ header .title .model{font-size:11px;color:var(--sub)}
   </div>
   <div class="pbody">
     <h3 class="ref-section-title" id="genSectionTitle" style="margin-top:0">生成したイラスト</h3>
-    <div class="ref-status" id="genSummary" style="margin:0 0 8px">読み込み中…</div>
+    <div class="ref-status" id="genSummary" style="margin:0 0 2px">読み込み中…</div>
+    <div class="ref-status" id="genMonthSummary" style="margin:0 0 8px;font-weight:700;color:var(--accent-dark)"></div>
     <input type="text" id="genSearch" placeholder="🔍 描きたい内容で検索（例：クリスマス）" style="width:100%;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel);outline:none">
     <div class="gen-toolbar">
       <button class="btn ghost" type="button" id="btnGenSelectMode">選んで削除</button>
@@ -730,6 +731,8 @@ function migrate(s){
       s.usageByProv.anthropic={inTok:s.usage.inTok||0,outTok:s.usage.outTok||0,usd:s.usage.usd||0};
     }
   }
+  /* 画像生成の実費記録（イラストを削除しても金額の記録は残す） */
+  if(!Array.isArray(s.imageUsage)) s.imageUsage=[];
   if(typeof s.userName!=='string'||!s.userName.trim()) s.userName='みい';
   if(typeof s.aiName!=='string'||!s.aiName.trim()) s.aiName='ぴこ';
   if(typeof s.appName!=='string'||!s.appName.trim()) s.appName='ぴこチャット';
@@ -1906,41 +1909,78 @@ function buildImagePrompt(userPrompt,styleSettings,style){
     'USER SCENE REQUEST:\n'+userPrompt
   ].join('\n\n');
 }
-/* ---- 画像生成料金の参考表示 ----
-   GPT-Image-2.6の公式単価：画像入力 $8 / 1M tokens、画像出力 $30 / 1M tokens、
-   テキスト入力 $5 / 1M tokens。出力トークン数は品質・サイズで変動するため、
-   公式ガイドの計算例（823 output tokens = $0.02469）を参考額として表示する。
-   参考画像・プロンプトの入力分は実際のトークン量により別途加算。
+/* ---- 画像生成の料金 ----
+   GPT-Image-2.5 / 2.6（Flare・Sunburst）の単価（$ / 100万トークン）：
+   テキスト入力 $5、画像入力 $8、画像出力 $30。
+   生成のたびにAPIが返す usage（実際のトークン数）から実費を計算して記録する。
+   実績がない時だけ、外部の実測値（正方形：標準1,449／高画質1,756トークン）を目安に使う。
 */
 const IMAGE_PRICE_RATES={
   'gpt-image-2.6-flare':{imageInput:8,imageOutput:30,textInput:5},
   'gpt-image-2.6-sunburst':{imageInput:8,imageOutput:30,textInput:5},
-  'gpt-image-2.5-flare':{imageInput:4,imageOutput:15,textInput:2.5}
+  'gpt-image-2.5-flare':{imageInput:8,imageOutput:30,textInput:5}
 };
-const IMAGE_PRICE_SAMPLE_OUTPUT_TOKENS=823;
+const IMAGE_SAMPLE_OUTPUT_TOKENS={low:833,medium:1449,high:1756};
+const IMAGE_QUALITY_LABELS={low:'速度優先',medium:'標準',high:'高画質',xhigh:'超高画質',max:'最高画質'};
+function imageRateOf(model){ return IMAGE_PRICE_RATES[model]||IMAGE_PRICE_RATES[IMAGE_MODEL_DEFAULT]; }
 function formatImageYen(value){
   if(value<1) return '約'+value.toFixed(2)+'円';
   return '約'+Math.round(value).toLocaleString('ja-JP')+'円';
+}
+function imageUsdText(usd){ return formatImageYen(usd*(Number(store.fx)||150))+'（$'+usd.toFixed(3)+'）'; }
+/* APIの usage から実費を計算。細目がない時は入力を画像入力の単価で計算（高めに出る） */
+function calcImageUsage(model,usage){
+  if(!usage||typeof usage!=='object') return null;
+  const rate=imageRateOf(model);
+  const d=usage.input_tokens_details||{};
+  const inTotal=Number(usage.input_tokens)||0;
+  let textIn=Number(d.text_tokens)||0, imageIn=Number(d.image_tokens)||0;
+  if(!textIn&&!imageIn) imageIn=inTotal;
+  const out=Number(usage.output_tokens)||0;
+  if(!inTotal&&!out&&!textIn&&!imageIn) return null;
+  const usd=(textIn*rate.textInput+imageIn*rate.imageInput+out*rate.imageOutput)/1e6;
+  return {textIn,imageIn,out,usd};
+}
+function imageMonthSummary(){
+  const now=new Date();
+  const list=(store.imageUsage||[]).filter(u=>{ const d=new Date(u.ts); return d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth(); });
+  const usd=list.reduce((a,u)=>a+(Number(u.usd)||0),0);
+  return {count:list.length,usd};
+}
+function renderImageMonthSummary(){
+  const el=$('genMonthSummary'); if(!el) return;
+  const m=imageMonthSummary();
+  el.textContent=m.count
+    ? '今月の画像生成：'+m.count+'枚・合計 '+imageUsdText(m.usd)
+    : '今月の画像生成：まだ0枚だよ';
 }
 async function updateImageCostEstimate(){
   const main=$('imageCostMain'), details=$('imageCostDetails');
   if(!main||!details) return;
   const model=$('imageModel').value||IMAGE_MODEL_DEFAULT;
-  const rate=IMAGE_PRICE_RATES[model]||IMAGE_PRICE_RATES[IMAGE_MODEL_DEFAULT];
-  const fx=Number(store.fx)||150;
-  const sampleUsd=IMAGE_PRICE_SAMPLE_OUTPUT_TOKENS*rate.imageOutput/1000000;
-  const sampleYen=sampleUsd*fx;
-  let refCount=0;
-  try{ refCount=(await collectImageReferences($('imageStyle').value)).length; }catch(e){}
-  main.textContent=formatImageYen(sampleYen)+'〜（画像出力分の参考額）';
   const size=$('imageSize').value;
   const quality=$('imageQuality').value;
-  const qualityLabel={low:'速度優先',medium:'標準',high:'高画質',xhigh:'超高画質',max:'最高画質'}[quality]||quality;
-  details.textContent=
-    '設定：'+model+'／'+size+'／'+qualityLabel+'。公式料金の計算例（出力823トークン＝$'+sampleUsd.toFixed(5)+'、為替 '+fx+'円/$）を換算した参考値だよ。'
-    +' 実際の出力料金はサイズ・画質・生成内容によるトークン数で変わります。'
-    +' 参考画像'+refCount+'枚の入力分（画像入力 $'+rate.imageInput+'/100万トークン）とプロンプト入力分（テキスト $'+rate.textInput+'/100万トークン）は別途加算されます。'
-    +' 正確な金額はOpenAIの利用明細で確認してね。';
+  const qualityLabel=IMAGE_QUALITY_LABELS[quality]||quality;
+  const log=store.imageUsage||[];
+  const same=[...log].reverse().find(u=>u.model===model&&u.size===size&&u.quality===quality);
+  const m=imageMonthSummary();
+  const monthText=m.count?' 今月はここまで'+m.count+'枚・合計 '+imageUsdText(m.usd)+'。':'';
+  if(same){
+    main.textContent=imageUsdText(same.usd)+'（前回の実際の金額）';
+    details.textContent='同じ設定（'+model+'／'+size+'／'+qualityLabel+'）で前回生成した時に、OpenAIから返ってきた使用量で計算した金額だよ。'
+      +'（テキスト入力'+same.textIn.toLocaleString()+'・画像入力'+same.imageIn.toLocaleString()+'・画像出力'+same.out.toLocaleString()+'トークン）'
+      +' 内容や参考画像によって少し変わるよ。'+monthText;
+    return;
+  }
+  const rate=imageRateOf(model);
+  const sampleTok=IMAGE_SAMPLE_OUTPUT_TOKENS[quality]||IMAGE_SAMPLE_OUTPUT_TOKENS.high;
+  const sampleUsd=sampleTok*rate.imageOutput/1e6;
+  let refCount=0;
+  try{ refCount=(await collectImageReferences($('imageStyle').value)).length; }catch(e){}
+  main.textContent=imageUsdText(sampleUsd)+'〜（まだ実績がないので参考値）';
+  details.textContent='設定：'+model+'／'+size+'／'+qualityLabel+'。正方形で画像出力'+sampleTok.toLocaleString()+'トークンだった外部の実測例から出した参考値だよ。'
+    +' これに参考画像'+refCount+'枚の入力分（画像入力 $'+rate.imageInput+'/100万トークン）とプロンプト入力分（テキスト $'+rate.textInput+'/100万トークン）が加わるよ。'
+    +' 一度生成すると、次からはこの設定の実際の金額が表示されるよ。'+monthText;
 }
 ['imageModel','imageSize','imageQuality','imageStyle'].forEach(id=>{
   $(id).addEventListener('change',updateImageCostEstimate);
@@ -2014,14 +2054,31 @@ $('btnGenerateImage').addEventListener('click',async()=>{
     if(!encoded) throw new Error('画像データが返ってきませんでした');
     const blob=base64ToBlob(encoded,'image/png');
     const id='gen_'+uid();
-    await imageDbPut('generated',{id,blob,type:'image/png',prompt,model,created:Date.now()});
+    const cost=calcImageUsage(model,data.usage);
+    const createdAt=Date.now();
+    await imageDbPut('generated',{id,blob,type:'image/png',prompt,model,size,quality,created:createdAt,cost});
+    if(cost){
+      store.imageUsage=store.imageUsage||[];
+      store.imageUsage.push({ts:createdAt,id,model,size,quality,textIn:cost.textIn,imageIn:cost.imageIn,out:cost.out,usd:cost.usd});
+      /* 💰パネルの累計とOpenAIの使用額にも加算 */
+      const tokIn=cost.textIn+cost.imageIn;
+      store.usage=store.usage||{inTok:0,outTok:0,usd:0};
+      store.usage.inTok+=tokIn; store.usage.outTok+=cost.out; store.usage.usd+=cost.usd;
+      store.usageByProv=store.usageByProv||{};
+      const pu=store.usageByProv.openai=store.usageByProv.openai||{inTok:0,outTok:0,usd:0};
+      pu.inTok+=tokIn; pu.outTok+=cost.out; pu.usd+=cost.usd;
+      save();
+    }
     latestGeneratedImageId=id;
     if(latestGeneratedObjectUrl) URL.revokeObjectURL(latestGeneratedObjectUrl);
     latestGeneratedObjectUrl=URL.createObjectURL(blob);
     $('imagePreviewLarge').src=latestGeneratedObjectUrl;
     $('imagePreviewLarge').style.display='block';
     $('btnAddGeneratedToChat').style.display='block';
-    $('imageGenerateStatus').textContent='できたよ！画像はこのブラウザの画像保存領域に保存したよ。';
+    $('imageGenerateStatus').textContent=cost
+      ? 'できたよ！今回の料金：'+imageUsdText(cost.usd)+'。画像は「生成したイラスト一覧」に保存したよ。'
+      : 'できたよ！（今回は使用量が返ってこなかったので金額は不明だよ）画像は「生成したイラスト一覧」に保存したよ。';
+    updateImageCostEstimate();
     toast('イラストを生成しました');
   }catch(err){
     let msg=err.message||'不明なエラー';
@@ -2069,6 +2126,7 @@ async function renderGenGallery(){
   catch(err){ $('genSummary').textContent='一覧を読み込めませんでした：'+err.message; return; }
   all=all.filter(r=>r&&r.blob).sort((a,b)=>(b.created||0)-(a.created||0));
   const total=all.reduce((a,r)=>a+(r.blob.size||0),0);
+  renderImageMonthSummary();
   $('genSummary').textContent=all.length?'全'+all.length+'枚・合計 '+genFormatMB(total):'まだ生成したイラストはないよ';
   const q=$('genSearch').value.trim().toLowerCase();
   const shown=q?all.filter(r=>String(r.prompt||'').toLowerCase().includes(q)):all;
@@ -2129,7 +2187,8 @@ function openGenViewer(r){
   closeGenViewer();
   genViewer={id:r.id,blob:r.blob,url:URL.createObjectURL(r.blob),created:r.created||0};
   $('genViewerImg').src=genViewer.url;
-  $('genViewerMeta').textContent=genFormatDate(r.created)+'・'+(r.model||'モデル不明')+'・'+genFormatMB(r.blob.size||0);
+  const costText=r.cost&&typeof r.cost.usd==='number'?'料金 '+imageUsdText(r.cost.usd):'料金 不明（記録前のイラスト）';
+  $('genViewerMeta').textContent=genFormatDate(r.created)+'・'+(r.model||'モデル不明')+'・'+genFormatMB(r.blob.size||0)+'\n'+costText;
   $('genViewerPrompt').textContent=r.prompt?'描きたい内容：\n'+r.prompt:'（描きたい内容の記録はありません）';
   $('genViewerPanel').classList.add('open');
 }
