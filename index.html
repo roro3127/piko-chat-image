@@ -229,6 +229,26 @@ header .title .model{font-size:11px;color:var(--sub)}
 #genViewerMeta{font-size:11px;color:var(--sub);line-height:1.6;margin-bottom:8px;white-space:pre-wrap}
 #genViewerPrompt{font-size:13px;line-height:1.7;background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:14px;white-space:pre-wrap;word-break:break-word}
 .chat-img-deleted{font-size:11px;color:var(--sub);margin-top:6px}
+.guest-card{background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px;box-shadow:var(--shadow)}
+.guest-card input[type=text],.guest-card textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);font-size:14px;outline:none;margin-bottom:8px}
+.guest-card textarea{min-height:60px;line-height:1.6;resize:vertical}
+.guest-slots{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.guest-slot{border:1.5px dashed var(--line);border-radius:12px;padding:6px;text-align:center;font-size:11px;color:var(--sub)}
+.guest-slot .gs-prev{height:110px;border-radius:8px;background:var(--bg);display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:6px}
+.guest-slot .gs-prev img{width:100%;height:100%;object-fit:contain}
+.guest-slot button{font-size:12px;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel);margin:2px}
+.guest-actions{display:flex;gap:8px}
+.guest-actions .btn{margin:0;flex:1;padding:9px;font-size:13px}
+.cast-list{display:flex;flex-wrap:wrap;gap:8px}
+.cast-chip{display:flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:20px;padding:7px 12px;font-size:13px;background:var(--panel)}
+.field .cast-chip input,.cast-chip input{width:18px;height:18px;padding:0;margin:0;border:none;border-radius:4px;flex:none;accent-color:var(--accent)}
+.cast-chip.on{border-color:var(--accent);background:var(--me)}
+.field label.cast-chip{display:flex;margin-bottom:0;font-weight:600}
+.extra-item{display:flex;gap:8px;background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:8px;margin-bottom:8px}
+.extra-item img{width:72px;height:72px;object-fit:cover;border-radius:8px;flex:none;background:var(--bg)}
+.extra-item .ex-body{flex:1;min-width:0}
+.extra-item select,.extra-item input{width:100%;border:1.5px solid var(--line);border-radius:8px;padding:6px 8px;font-size:13px;background:var(--bg);margin-bottom:6px;outline:none}
+.extra-item .ex-del{flex:none;color:var(--sub);font-size:16px;padding:4px;align-self:flex-start}
 #editModeBox{display:none;background:var(--panel);border:1.5px solid var(--accent);border-radius:14px;padding:12px;margin-bottom:14px}
 #editModeBox.on{display:block}
 #editModeBox .em-title{font-size:13px;font-weight:800;color:var(--accent-dark);margin-bottom:8px}
@@ -454,6 +474,11 @@ header .title .model{font-size:11px;color:var(--sub)}
       <div class="ref-actions"><button class="btn ghost" type="button" data-ref-upload="miiSheet">画像を登録</button><button class="btn gray" type="button" data-ref-delete="miiSheet">登録を削除</button></div>
       <div class="ref-status" id="refStatus-miiSheet">みいの三面図や衣装資料。文字が多い場合は立ち絵部分の切り抜きもおすすめ</div>
     </div>
+    <h3 class="ref-section-title">友達のキャラ（5人まで）</h3>
+    <div class="ref-intro" style="margin-bottom:10px">よく一緒に描く友達のキャラを登録しておけるよ。消すまでずっと残るよ。画像は生成の時にOpenAIへ送られるから、友達に使っていいか聞いておくと安心だよ。絵柄はみいとぴこと同じスタイルに合わせて描くよ。</div>
+    <div id="guestList"></div>
+    <button class="btn ghost" type="button" id="btnAddGuest">＋ 友達のキャラを追加</button>
+    <input type="file" id="guestFile" accept="image/*" style="display:none">
     <h3 class="ref-section-title">ちびキャラの作画資料</h3>
     <div class="ref-card" data-ref-card="chibi">
       <div class="ref-card-head"><strong>ちびキャラ① ポップ・漫画調</strong><small>約4頭身・太い手描き線・セル画塗り</small></div>
@@ -502,13 +527,25 @@ header .title .model{font-size:11px;color:var(--sub)}
       <div class="em-title">✏️ 修正モード：このイラストを直すよ</div>
       <img id="editBaseImg" alt="直すイラスト">
       <div id="editBaseInfo"></div>
-      <label class="em-toggle"><input type="checkbox" id="editRestyle"><span>🎨 下の「イラストスタイル」で選んだ絵柄に描き直す<br><small style="color:var(--sub)">ちびキャラにしたい時などはオンにしてね。スタイルを変えると自動でオンになるよ。オンの時は「直したいところ」が空でも大丈夫だよ。</small></span></label>
-      <label class="em-toggle"><input type="checkbox" id="editUseRefs" checked><span>参考画像（全身・顔・キャラ資料）も一緒に送る<br><small style="color:var(--sub)">オンだと二人の見た目が崩れにくいよ。オフだと入力の料金が少し安くなるよ。</small></span></label>
+      <label class="em-toggle"><input type="checkbox" id="editRestyle"><span>🎨 下の「イラストスタイル」で選んだ絵柄に描き直す<br><small style="color:var(--sub)">スタイルを変えると自動でオンになるよ。オンの時は「直したいところ」が空でも大丈夫だよ。<br>※ちびキャラ化など絵柄を大きく変える時は、イラスト一覧の「🔄 同じプロンプトで作り直す」の方がバランスよく仕上がりやすいよ。</small></span></label>
+      <label class="em-toggle"><input type="checkbox" id="editUseRefs" checked><span>みいとぴこの参考画像（全身・顔・キャラ資料）も一緒に送る<br><small style="color:var(--sub)">オンだと二人の見た目が崩れにくいよ。オフだと入力の料金が少し安くなるよ。友達のキャラと今回だけの資料は、選んでいれば送るよ。</small></span></label>
       <button class="btn gray" type="button" id="btnExitEditMode" style="margin:0">修正をやめて新しく作る</button>
     </div>
     <div class="field">
       <label id="imagePromptLabel">📝 描きたい内容</label>
       <textarea id="imagePrompt" class="image-prompt" placeholder="例：みいとぴこがクリスマスの街を歩いている。二人とも笑顔で、夜のイルミネーションがきらきらしている。"></textarea>
+    </div>
+    <div class="field">
+      <label>👥 登場するキャラ</label>
+      <div class="cast-list" id="castList"></div>
+      <div class="hint">チェックしたキャラだけを描くよ。友達のキャラは🖼️画像ライブラリで登録できるよ。選んだ組み合わせは次回も覚えておくね。</div>
+    </div>
+    <div class="field">
+      <label>📎 今回だけの資料（3枚まで）</label>
+      <div id="extraList"></div>
+      <button class="btn ghost" type="button" id="btnAddExtra" style="margin:0">＋ 資料を追加（服装・場所・食べ物など）</button>
+      <input type="file" id="extraFile" accept="image/*" style="display:none">
+      <div class="hint">資料は保存しないよ。生成画面を閉じると消えるからね。資料に写ってる人の顔や体は真似せず、服・場所・物だけを参考にするよ。</div>
     </div>
     <div class="image-options">
       <div class="field">
@@ -572,6 +609,8 @@ header .title .model{font-size:11px;color:var(--sub)}
     <div id="genViewerMeta"></div>
     <div id="genViewerPrompt"></div>
     <button class="btn" id="btnGenSave" type="button">📥 写真に保存</button>
+    <button class="btn ghost" id="btnGenRemake" type="button">🔄 同じプロンプトで作り直す</button>
+    <button class="btn ghost" id="btnGenCopyPrompt" type="button">📋 プロンプトをコピー</button>
     <button class="btn ghost" id="btnGenEdit" type="button">✏️ このイラストを直す</button>
     <button class="btn ghost" id="btnGenToChat" type="button">💬 チャットに追加</button>
     <button class="btn gray" id="btnGenDelete" type="button">🗑 このイラストを削除</button>
@@ -753,6 +792,8 @@ function migrate(s){
   /* 画像生成の実費記録（イラストを削除しても金額の記録は残す） */
   if(!Array.isArray(s.imageUsage)) s.imageUsage=[];
   if(typeof s.imageStripReal!=='boolean') s.imageStripReal=true;
+  if(!s.imageCast||typeof s.imageCast!=='object') s.imageCast={mii:true,piko:true,guests:[]};
+  if(!Array.isArray(s.imageCast.guests)) s.imageCast.guests=[];
   if(typeof s.userName!=='string'||!s.userName.trim()) s.userName='みい';
   if(typeof s.aiName!=='string'||!s.aiName.trim()) s.aiName='ぴこ';
   if(typeof s.appName!=='string'||!s.appName.trim()) s.appName='ぴこチャット';
@@ -1684,7 +1725,7 @@ $('btnWipe').addEventListener('click',async()=>{
 
 /* ================= 画像ライブラリ（既存チャットデータとは別管理） ================= */
 const IMAGE_DB_NAME='pikoChat_imageLibrary_v1';
-const IMAGE_DB_VERSION=2;
+const IMAGE_DB_VERSION=3;
 const IMAGE_REF_LABELS={
   fullbody:'2人の全身・基本資料',
   face:'2人の顔アップ',
@@ -1723,6 +1764,7 @@ function openImageDB(){
       if(!db.objectStoreNames.contains('images')) db.createObjectStore('images',{keyPath:'id'});
       if(!db.objectStoreNames.contains('settings')) db.createObjectStore('settings',{keyPath:'id'});
       if(!db.objectStoreNames.contains('generated')) db.createObjectStore('generated',{keyPath:'id'});
+      if(!db.objectStoreNames.contains('guests')) db.createObjectStore('guests',{keyPath:'id'});
     };
     req.onsuccess=()=>resolve(req.result);
     req.onerror=()=>reject(req.error||new Error('画像保存領域を開けませんでした'));
@@ -1800,6 +1842,7 @@ async function openImageLibrary(){
       $('preferredImageStyle').value=['normal','chibiPop','chibiSoft'].includes(settings.selected)?settings.selected:'normal';
     }
     renderGenGallery();
+    renderGuests();
     await Promise.all(IMAGE_REF_IDS.map(renderImageReference));
     $('imageLibraryStatus').textContent='保存先：このブラウザ内（IndexedDB）。チャット履歴とは別管理です。';
   }catch(err){ $('imageLibraryStatus').textContent='読み込みエラー：'+err.message; toast('画像ライブラリを開けませんでした'); }
@@ -1886,6 +1929,7 @@ function setEditBaseFromRecord(r){
   $('editRestyle').checked=false;
 }
 async function enterEditMode(imageId){
+  clearExtras(); renderCastList();
   $('imageStripReal').checked=store.imageStripReal!==false;
   $('imageRealNote').style.display='none';
   const r=await imageDbGet('generated',imageId);
@@ -1901,8 +1945,30 @@ async function enterEditMode(imageId){
   setEditModeUi(); updateImageCostEstimate();
   const body=$('imageGeneratePanel').querySelector('.pbody'); if(body) body.scrollTop=0;
 }
+function clearExtras(){ extraRefs.forEach(x=>{ if(x.url) URL.revokeObjectURL(x.url); }); extraRefs=[]; renderExtras(); }
+function renderExtras(){
+  const wrap=$('extraList'); if(!wrap) return;
+  wrap.innerHTML='';
+  extraRefs.forEach((x,i)=>{
+    const row=document.createElement('div'); row.className='extra-item';
+    const img=document.createElement('img'); img.src=x.url; img.alt='資料';
+    const body=document.createElement('div'); body.className='ex-body';
+    const sel=document.createElement('select');
+    Object.entries(EXTRA_KINDS).forEach(([k,v])=>{ const o=document.createElement('option'); o.value=k; o.textContent=v; sel.appendChild(o); });
+    sel.value=x.kind;
+    sel.addEventListener('change',()=>{ x.kind=sel.value; });
+    const memo=document.createElement('input'); memo.type='text'; memo.placeholder='メモ（例：この服をみいに着せて）'; memo.value=x.memo||'';
+    memo.addEventListener('input',()=>{ x.memo=memo.value.trim(); });
+    body.appendChild(sel); body.appendChild(memo);
+    const del=document.createElement('button'); del.type='button'; del.className='ex-del'; del.textContent='✕';
+    del.addEventListener('click',()=>{ if(x.url) URL.revokeObjectURL(x.url); extraRefs.splice(i,1); renderExtras(); updateImageCostEstimate(); });
+    row.appendChild(img); row.appendChild(body); row.appendChild(del);
+    wrap.appendChild(row);
+  });
+  $('btnAddExtra').style.display=extraRefs.length>=MAX_EXTRAS?'none':'block';
+}
 function openImageGenerate(){
-  clearEditBase(); setEditModeUi();
+  clearEditBase(); setEditModeUi(); clearExtras(); renderCastList();
   $('imageStripReal').checked=store.imageStripReal!==false;
   $('imageRealNote').style.display='none';
   $('imageGeneratePanel').classList.add('open');
@@ -1922,17 +1988,124 @@ function base64ToBlob(base64,mime){
   for(let i=0;i<binary.length;i++) bytes[i]=binary.charCodeAt(i);
   return new Blob([bytes],{type:mime||'image/png'});
 }
-async function collectImageReferences(style){
-  const ids=['fullbody','face','pikoSheet','miiSheet'];
-  if(style==='chibiPop') ids.push('chibi');
-  if(style==='chibiSoft') ids.push('chibiSoft');
-  const refs=[];
-  for(const id of ids){
-    const rec=await imageDbGet('images',id);
-    if(rec&&rec.blob) refs.push({id,blob:rec.blob,name:rec.name||IMAGE_REF_LABELS[id]});
-  }
-  return refs;
+/* ---- 登場キャラ・友達・今回だけの資料 ---- */
+const MAX_GUESTS=5, MAX_EXTRAS=3, MAX_SEND_IMAGES=16;
+const EXTRA_KINDS={outfit:'服装',place:'場所・背景',item:'食べ物・小物',pose:'ポーズ',other:'その他'};
+let extraRefs=[]; /* {id,blob,name,kind,memo,url} 保存しない */
+async function loadGuests(){
+  try{ return (await imageDbGetAll('guests')).filter(g=>g&&g.id).sort((a,b)=>(a.created||0)-(b.created||0)); }
+  catch(e){ return []; }
 }
+function getCast(){
+  const c=store.imageCast||{};
+  return {mii:c.mii!==false,piko:c.piko!==false,guests:Array.isArray(c.guests)?c.guests.slice():[]};
+}
+async function renderCastList(){
+  const wrap=$('castList'); if(!wrap) return;
+  const guests=await loadGuests();
+  const cast=getCast();
+  /* 削除済みの友達は選択から外す */
+  const ids=new Set(guests.map(g=>g.id));
+  cast.guests=cast.guests.filter(id=>ids.has(id));
+  store.imageCast=cast; save();
+  wrap.innerHTML='';
+  const items=[{key:'mii',label:'みい',on:cast.mii},{key:'piko',label:'ぴこ',on:cast.piko}]
+    .concat(guests.map(g=>({key:'g:'+g.id,label:g.name||'友達',on:cast.guests.includes(g.id)})));
+  items.forEach(it=>{
+    const lab=document.createElement('label');
+    lab.className='cast-chip'+(it.on?' on':'');
+    const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=it.on;
+    const sp=document.createElement('span'); sp.textContent=it.label;
+    lab.appendChild(cb); lab.appendChild(sp);
+    cb.addEventListener('change',()=>{
+      const c=getCast();
+      if(it.key==='mii') c.mii=cb.checked;
+      else if(it.key==='piko') c.piko=cb.checked;
+      else{
+        const gid=it.key.slice(2);
+        c.guests=c.guests.filter(x=>x!==gid);
+        if(cb.checked) c.guests.push(gid);
+      }
+      store.imageCast=c; save();
+      lab.classList.toggle('on',cb.checked);
+      updateImageCostEstimate();
+    });
+    wrap.appendChild(lab);
+  });
+}
+/* 送る画像を、AIへの説明つきで集める。includeMainIds=false で、みい・ぴこの資料を外す */
+async function collectAllRefs(style,includeMain){
+  const cast=getCast();
+  const refs=[], notes=[];
+  const names=[];
+  if(cast.mii) names.push('Mii');
+  if(cast.piko) names.push('Piko');
+  const pairWho=cast.mii&&cast.piko?'Mii and Piko':cast.mii?'Mii only (Piko is also in this image but do NOT draw Piko)':cast.piko?'Piko only (Mii is also in this image but do NOT draw Mii)':'';
+  if(includeMain&&pairWho){
+    const main=[['fullbody','full-body reference of Mii and Piko together. Identity reference; draw '+pairWho+'.'],
+                ['face','face close-up of Mii and Piko. Identity reference; draw '+pairWho+'.']];
+    if(cast.piko) main.push(['pikoSheet','Piko character sheet. Identity reference for Piko.']);
+    if(cast.mii) main.push(['miiSheet','Mii character sheet. Identity reference for Mii.']);
+    for(const [id,label] of main){
+      const rec=await imageDbGet('images',id);
+      if(rec&&rec.blob) refs.push({id,blob:rec.blob,name:rec.name||IMAGE_REF_LABELS[id],label});
+    }
+  }
+  if(includeMain&&(style==='chibiPop'||style==='chibiSoft')){
+    const sid=style==='chibiPop'?'chibi':'chibiSoft';
+    const rec=await imageDbGet('images',sid);
+    if(rec&&rec.blob) refs.push({id:sid,blob:rec.blob,name:rec.name||IMAGE_REF_LABELS[sid],label:'chibi STYLE reference only (proportions, line art, coloring). Do not copy the characters or composition from it.'});
+  }
+  const guests=(await loadGuests()).filter(g=>cast.guests.includes(g.id));
+  const guestRefs=[];
+  guests.forEach(g=>{
+    const nm=(g.name||'Friend').trim();
+    names.push(nm);
+    (g.images||[]).filter(x=>x&&x.blob).forEach((im,i)=>{
+      guestRefs.push({id:'guest',blob:im.blob,name:im.name||nm,guestId:g.id,order:i,
+        label:'reference of the character "'+nm+'". Identity reference only (face, hair, eye color, outfit). Draw '+nm+' in the SAME art style as the rest of the picture (STYLE RULES), NOT in the art style of this image.'});
+    });
+  });
+  const extras=extraRefs.map(x=>{
+    const kindRule={
+      outfit:'OUTFIT reference. Use only the clothing design, colors and details. Do not copy the person, face or body shown in it.',
+      place:'LOCATION / BACKGROUND reference. Use the place, scenery and atmosphere for the background.',
+      item:'FOOD / PROP reference. Include this item in the picture.',
+      pose:'POSE reference. Use only the pose and gesture. Do not copy the person, face, body or clothes shown in it.',
+      other:'additional reference material.'
+    }[x.kind]||'additional reference material.';
+    return {id:'extra',blob:x.blob,name:x.name,label:kindRule+(x.memo?' Note from the user: '+x.memo:'')+' Even if it is a photo, draw everything as a 2D illustration.'};
+  });
+  /* 枚数の上限を超えそうなら、友達の画像を1人1枚に減らす */
+  let gList=guestRefs;
+  const baseCount=refs.length+extras.length+1;
+  if(baseCount+gList.length>MAX_SEND_IMAGES){
+    gList=guestRefs.filter(r=>r.order===0);
+    notes.push('送れる画像の上限に近いので、友達のキャラの画像を1人1枚にしたよ');
+  }
+  let all=refs.concat(gList).concat(extras);
+  if(all.length+1>MAX_SEND_IMAGES){
+    all=all.slice(0,MAX_SEND_IMAGES-1);
+    notes.push('送れる画像の上限を超えたので、一部の資料を送らなかったよ');
+  }
+  return {refs:all,names,guests,notes};
+}
+function castPromptLines(names,guests){
+  const lines=[];
+  const hasMii=names.includes('Mii'), hasPiko=names.includes('Piko');
+  if(hasPiko) lines.push('Piko (ぴこ): pale silver-white hair, reddish red eyes, slim build, not muscular, adult, 172 cm.');
+  if(hasMii) lines.push('Mii (みい): light blonde long wavy hair, purple eyes, a ribbon, adult, 155 cm.');
+  if(hasMii&&hasPiko) lines.push('Their height difference is 17 cm.');
+  guests.forEach(g=>{ const nm=(g.name||'Friend').trim(); lines.push(nm+': '+(g.memo&&g.memo.trim()?g.memo.trim():'see the reference image of '+nm+'.')); });
+  if(!names.length) return '';
+  return 'CHARACTERS TO DRAW (draw ONLY these characters, do not add other main characters): '+names.join(', ')+'.\n'+lines.join('\n');
+}
+function attachedImagesText(refs,offset){
+  if(!refs.length) return '';
+  return 'ATTACHED IMAGES:\n'+refs.map((r,i)=>'Image '+(i+1+offset)+': '+r.label).join('\n');
+}
+/* 互換用：枚数だけ知りたい時 */
+async function collectImageReferences(style){ return (await collectAllRefs(style,true)).refs; }
 /* ---- 送信用に参考画像をコピー＆縮小 ----
    iOS SafariではIndexedDBから取り出したBlobをそのままFormDataに入れると
    送信データが壊れることがあるため、一度メモリ上にコピーしてから
@@ -1991,19 +2164,23 @@ function chibiProportionRule(style,styleText,forRedraw){
   if(style!=='chibiPop'&&style!=='chibiSoft') return '';
   const ratio=styleHeadRatio(styleText);
   const ratioText=ratio?'about '+ratio+' heads tall (head-to-body ratio '+ratio+')':'the head-to-body ratio written in STYLE RULES';
-  return 'CHIBI PROPORTIONS (mandatory): Draw both characters as chibi figures '+ratioText+'. Make the heads large and the bodies and limbs short and rounded, exactly as described in STYLE RULES. Follow every detail of STYLE RULES for proportions, line art, coloring and eyes.'
+  return 'CHIBI PROPORTIONS (mandatory): Draw all characters as chibi figures '+ratioText+'. Make the heads large and the bodies and limbs short and rounded, exactly as described in STYLE RULES. Follow every detail of STYLE RULES for proportions, line art, coloring and eyes.'
     +(forRedraw?' Do NOT keep the original body proportions from the first image; shrink them to the chibi ratio. Poses, framing and composition may change as needed to fit the chibi body shape.':'');
 }
 const NO_PHOTO_RULE='IMPORTANT: The output must be a 2D anime illustration, never a photograph and never a photorealistic or 3D render. If the request mentions photography, cameras, lenses, film, realistic skin or similar terms in any language, treat them only as hints for composition, pose, lighting, outfit and background, and draw everything in the selected 2D illustration style.';
 const NO_PHOTO_FINAL='FINAL REMINDER: Draw this as a 2D anime illustration in the style described above. Not a photo.';
-function buildImagePrompt(userPrompt,styleSettings,style){
+function buildImagePrompt(userPrompt,styleSettings,style,ctx){
+  ctx=ctx||{refs:[],names:['Mii','Piko'],guests:[]};
   const styleText=style==='normal'?styleSettings.normal:style==='chibiPop'?styleSettings.chibiPop:styleSettings.chibiSoft;
+  const isChibi=style==='chibiPop'||style==='chibiSoft';
   return [
     'Create a polished 2D anime illustration based on the user request below.',
-    (style==='chibiPop'||style==='chibiSoft')
-      ?'Use the attached reference images to preserve the two characters identities, facial features, hair, eye colors and outfits. The full-body and character sheets are identity references only; body proportions must follow CHIBI PROPORTIONS below. The selected chibi sheet is the style reference.'
-      :'Use the attached reference images to preserve the two characters identities, facial features, hair, eye colors, body proportions, and visual consistency. The full-body and character sheets are identity references.',
-    'Character identity: Piko has pale silver-white hair and reddish red eyes, slim build, not muscular. Mii has light blonde long wavy hair, purple eyes, and a ribbon. They are adults. Their height difference is 17 cm (Piko 172 cm, Mii 155 cm).',
+    ctx.refs.length?(isChibi
+      ?'Use the attached identity references to preserve each character\'s face, hair, eye color and outfit. Body proportions must follow CHIBI PROPORTIONS below, not the references.'
+      :'Use the attached identity references to preserve each character\'s face, hair, eye color, body proportions and visual consistency.'):'',
+    attachedImagesText(ctx.refs,0),
+    castPromptLines(ctx.names,ctx.guests),
+    'All characters must be drawn in ONE consistent art style (STYLE RULES), even if their reference images use different art styles.',
     NO_PHOTO_RULE,
     'STYLE RULES:\n'+styleText,
     chibiProportionRule(style,styleText,false),
@@ -2011,17 +2188,18 @@ function buildImagePrompt(userPrompt,styleSettings,style){
     NO_PHOTO_FINAL
   ].filter(Boolean).join('\n\n');
 }
-function buildEditPrompt(instruction,styleSettings,style,hasRefs,restyle){
+function buildEditPrompt(instruction,styleSettings,style,ctx,restyle){
+  ctx=ctx||{refs:[],names:['Mii','Piko'],guests:[]};
   const styleText=style==='normal'?styleSettings.normal:style==='chibiPop'?styleSettings.chibiPop:styleSettings.chibiSoft;
-  const isChibi=style==='chibiPop'||style==='chibiSoft';
   return [
     'Edit the FIRST attached image. It is the illustration to revise.',
     restyle
       ?'Redraw the first image in the NEW art style described in STYLE RULES. Keep the same scene, characters, expressions, outfits, props and background, but change the body proportions, line art and coloring to match the new style.'+(instruction?' Also apply the requested change below.':'')
       :'Apply ONLY the requested change below. Keep everything else the same as the first image: composition, framing, poses, characters, outfits, background, lighting, colors and art style.',
-    hasRefs?'The other attached images are character references only. Use them to keep the two characters faces, hair, eye colors and outfits consistent'+(isChibi&&restyle?' (the chibi sheet shows the target style)':'')+'. Do not copy their composition, poses or backgrounds.':'',
+    ctx.refs.length?attachedImagesText(ctx.refs,1)+'\nUse identity references only to keep each character consistent. Do not copy their composition, poses or backgrounds unless the requested change asks for it.':'',
+    castPromptLines(ctx.names,ctx.guests),
+    'All characters must be drawn in ONE consistent art style (STYLE RULES), even if their reference images use different art styles.',
     NO_PHOTO_RULE,
-    'Character identity: Piko has pale silver-white hair and reddish red eyes, slim build, not muscular. Mii has light blonde long wavy hair, purple eyes, and a ribbon. They are adults. Their height difference is 17 cm (Piko 172 cm, Mii 155 cm).',
     'STYLE RULES:\n'+styleText,
     restyle?chibiProportionRule(style,styleText,true):'',
     instruction?'REQUESTED CHANGE:\n'+instruction:'',
@@ -2103,7 +2281,7 @@ async function updateImageCostEstimate(){
   const sampleTok=IMAGE_SAMPLE_OUTPUT_TOKENS[quality]||IMAGE_SAMPLE_OUTPUT_TOKENS.high;
   const sampleUsd=sampleTok*rate.imageOutput/1e6;
   let refCount=0;
-  try{ refCount=(await collectImageReferences($('imageStyle').value)).length; }catch(e){}
+  try{ refCount=(await collectAllRefs($('imageStyle').value,!(editBase&&!$('editUseRefs').checked))).refs.length+(editBase?1:0); }catch(e){}
   main.textContent=imageUsdText(sampleUsd)+'〜（まだ実績がないので参考値）';
   details.textContent='設定：'+model+'／'+size+'／'+qualityLabel+'。正方形で画像出力'+sampleTok.toLocaleString()+'トークンだった外部の実測例から出した参考値だよ。'
     +' これに参考画像'+refCount+'枚の入力分（画像入力 $'+rate.imageInput+'/100万トークン）とプロンプト入力分（テキスト $'+rate.textInput+'/100万トークン）が加わるよ。'
@@ -2146,8 +2324,10 @@ $('btnGenerateImage').addEventListener('click',async()=>{
       chibiPop:typeof settings.chibiPop==='string'?settings.chibiPop:DEFAULT_CHIBI_POP_STYLE,
       chibiSoft:typeof settings.chibiSoft==='string'?settings.chibiSoft:DEFAULT_CHIBI_SOFT_STYLE
     };
-    const refs=(editing&&!$('editUseRefs').checked)?[]:await collectImageReferences(style);
-    const fullPrompt=editing?buildEditPrompt(sendPrompt,styleSettings,style,refs.length>0,restyle):buildImagePrompt(sendPrompt,styleSettings,style);
+    const ctx=await collectAllRefs(style,!(editing&&!$('editUseRefs').checked));
+    const refs=ctx.refs;
+    if(!ctx.names.length) throw new Error('登場するキャラを1人以上選んでね');
+    const fullPrompt=editing?buildEditPrompt(sendPrompt,styleSettings,style,ctx,restyle):buildImagePrompt(sendPrompt,styleSettings,style,ctx);
     // 選択欄の値を文字列として確定し、空値や未取得時は既定モデルを使う
     const selectedModel=$('imageModel') ? $('imageModel').value : '';
     const model=String(selectedModel||IMAGE_MODEL_DEFAULT).trim();
@@ -2165,6 +2345,10 @@ $('btnGenerateImage').addEventListener('click',async()=>{
       for(const r of sendRefs) prepared.push(await prepareRefForSend(r));
       const totalKb=Math.round(prepared.reduce((a,p)=>a+p.blob.size,0)/1024);
       sendInfo=(editing?'直すイラスト1枚＋参考画像'+refs.length+'枚':'参考画像'+prepared.length+'枚')+'・合計'+totalKb.toLocaleString()+'KB';
+      if(ctx.notes.length){
+        $('imageRealNote').textContent=[$('imageRealNote').style.display==='block'?$('imageRealNote').textContent:''].concat(ctx.notes.map(n=>'ℹ️ '+n)).filter(Boolean).join('\n');
+        $('imageRealNote').style.display='block';
+      }
       $('imageGenerateStatus').textContent=editing
         ?'イラストを直しています'+(refs.length?'（参考画像'+refs.length+'枚つき）':'')+'。少し時間がかかるよ…'
         :'参考画像'+prepared.length+'枚を添付して生成しています。少し時間がかかるよ…';
@@ -2339,11 +2523,13 @@ $('btnGenDeleteSelected').addEventListener('click',async()=>{
 function closeGenViewer(){
   if(genViewer.url) URL.revokeObjectURL(genViewer.url);
   genViewer={id:null,blob:null,url:null,created:0};
+  genViewerRecord=null;
   $('genViewerImg').removeAttribute('src');
 }
 function openGenViewer(r){
   closeGenViewer();
   genViewer={id:r.id,blob:r.blob,url:URL.createObjectURL(r.blob),created:r.created||0};
+  genViewerRecord=r;
   $('genViewerImg').src=genViewer.url;
   const costText=r.cost&&typeof r.cost.usd==='number'?'料金 '+imageUsdText(r.cost.usd):'料金 不明（記録前のイラスト）';
   $('genViewerMeta').textContent=genFormatDate(r.created)+'・'+(r.model||'モデル不明')+'・'+genFormatMB(r.blob.size||0)+'\n'+costText;
@@ -2368,6 +2554,48 @@ $('btnGenSave').addEventListener('click',async()=>{
   }
   toast('画像を長押しして「"写真"に追加」で保存してね');
 });
+/* 元のプロンプト＋修正内容を、作り直しやコピーに使える1つの文章にする */
+function genReusablePrompt(r){
+  const root=genRootPrompt(r);
+  const extras=genEditHistory(r).map(h=>{
+    const m=String(h).match(/^絵柄を「[^」]*」に描き直し(?:：(.*))?$/);
+    return m?(m[1]||''):h;
+  }).map(h=>h.trim()).filter(Boolean);
+  return [root].concat(extras).filter(Boolean).join('\n');
+}
+async function copyTextToClipboard(text){
+  try{
+    if(navigator.clipboard&&navigator.clipboard.writeText){ await navigator.clipboard.writeText(text); return true; }
+  }catch(e){}
+  try{
+    const ta=document.createElement('textarea');
+    ta.value=text; ta.style.position='fixed'; ta.style.top='-9999px'; ta.style.left='-9999px';
+    document.body.appendChild(ta); ta.focus(); ta.select();
+    const ok=document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  }catch(e){ return false; }
+}
+let genViewerRecord=null;
+$('btnGenCopyPrompt').addEventListener('click',async()=>{
+  if(!genViewerRecord) return;
+  const text=genReusablePrompt(genViewerRecord);
+  if(!text){ toast('このイラストにはプロンプトの記録がないよ'); return; }
+  toast(await copyTextToClipboard(text)?'プロンプトをコピーしました':'コピーできませんでした');
+});
+$('btnGenRemake').addEventListener('click',()=>{
+  if(!genViewerRecord) return;
+  const r=genViewerRecord;
+  const text=genReusablePrompt(r);
+  closeGenViewer();
+  ['genViewerPanel','imageLibraryPanel'].forEach(id=>$(id).classList.remove('open'));
+  openImageGenerate();
+  $('imagePrompt').value=text;
+  if(r.size&&[...$('imageSize').options].some(o=>o.value===r.size)) $('imageSize').value=r.size;
+  updateImageCostEstimate();
+  const body=$('imageGeneratePanel').querySelector('.pbody'); if(body) body.scrollTop=0;
+  toast('プロンプトを入れたよ。スタイルを選んで生成してね');
+});
 $('btnGenEdit').addEventListener('click',async()=>{
   if(!genViewer.id) return;
   const id=genViewer.id;
@@ -2382,7 +2610,99 @@ $('btnExitEditMode').addEventListener('click',()=>{
   $('imagePrompt').value='';
   toast('新しく作るモードに戻しました');
 });
-document.querySelector('[data-close="imageGeneratePanel"]').addEventListener('click',()=>{ clearEditBase(); setEditModeUi(); });
+document.querySelector('[data-close="imageGeneratePanel"]').addEventListener('click',()=>{ clearEditBase(); setEditModeUi(); clearExtras(); });
+$('btnAddExtra').addEventListener('click',()=>{ if(extraRefs.length<MAX_EXTRAS) $('extraFile').click(); });
+$('extraFile').addEventListener('change',e=>{
+  const file=e.target.files&&e.target.files[0]; e.target.value='';
+  if(!file) return;
+  if(!file.type.startsWith('image/')){ toast('画像ファイルを選んでね'); return; }
+  if(file.size>15*1024*1024){ toast('画像は15MB以下にしてね'); return; }
+  if(extraRefs.length>=MAX_EXTRAS){ toast('資料は3枚までだよ'); return; }
+  extraRefs.push({id:'ex_'+uid(),blob:file,name:file.name||'資料',kind:'outfit',memo:'',url:URL.createObjectURL(file)});
+  renderExtras(); updateImageCostEstimate();
+});
+
+/* ================= 友達のキャラ（画像ライブラリ） ================= */
+let guestThumbUrls=[];
+let guestUploadTarget=null; /* {gid,slot} */
+async function renderGuests(){
+  const wrap=$('guestList'); if(!wrap) return;
+  guestThumbUrls.forEach(u=>URL.revokeObjectURL(u)); guestThumbUrls=[];
+  const guests=await loadGuests();
+  wrap.innerHTML='';
+  if(!guests.length){
+    const e=document.createElement('div'); e.className='ref-status'; e.style.marginBottom='8px';
+    e.textContent='まだ登録されていないよ';
+    wrap.appendChild(e);
+  }
+  guests.forEach(g=>{
+    const card=document.createElement('div'); card.className='guest-card';
+    const name=document.createElement('input'); name.type='text'; name.placeholder='名前（例：ゆずちゃん）'; name.value=g.name||'';
+    const memo=document.createElement('textarea'); memo.placeholder='見た目のメモ（任意。例：黒髪ショート、青い瞳、身長160cmくらい）'; memo.value=g.memo||'';
+    const slots=document.createElement('div'); slots.className='guest-slots';
+    [0,1].forEach(i=>{
+      const im=(g.images||[])[i];
+      const slot=document.createElement('div'); slot.className='guest-slot';
+      const prev=document.createElement('div'); prev.className='gs-prev';
+      if(im&&im.blob){
+        const url=URL.createObjectURL(im.blob); guestThumbUrls.push(url);
+        const img=document.createElement('img'); img.src=url; img.alt=(g.name||'友達')+'の画像'; prev.appendChild(img);
+      }else{ prev.textContent=i===0?'画像1（全身など）':'画像2（顔など・任意）'; }
+      const up=document.createElement('button'); up.type='button'; up.textContent=im?'差し替え':'画像を登録';
+      up.addEventListener('click',()=>{ guestUploadTarget={gid:g.id,slot:i}; $('guestFile').click(); });
+      slot.appendChild(prev); slot.appendChild(up);
+      if(im){
+        const del=document.createElement('button'); del.type='button'; del.textContent='削除';
+        del.addEventListener('click',async()=>{
+          if(!await confirmDlg('「'+(g.name||'友達')+'」の画像'+(i+1)+'を削除する？','削除')) return;
+          const cur=await imageDbGet('guests',g.id); if(!cur) return;
+          cur.images=cur.images||[null,null]; cur.images[i]=null; cur.updated=Date.now();
+          await imageDbPut('guests',cur); renderGuests(); toast('画像を削除しました');
+        });
+        slot.appendChild(del);
+      }
+      slots.appendChild(slot);
+    });
+    const acts=document.createElement('div'); acts.className='guest-actions';
+    const saveBtn=document.createElement('button'); saveBtn.type='button'; saveBtn.className='btn ghost'; saveBtn.textContent='名前・メモを保存';
+    saveBtn.addEventListener('click',async()=>{
+      const cur=await imageDbGet('guests',g.id); if(!cur) return;
+      cur.name=name.value.trim()||'友達'; cur.memo=memo.value.trim(); cur.updated=Date.now();
+      await imageDbPut('guests',cur); renderGuests(); toast('保存しました');
+    });
+    const delBtn=document.createElement('button'); delBtn.type='button'; delBtn.className='btn gray'; delBtn.textContent='このキャラを削除';
+    delBtn.addEventListener('click',async()=>{
+      if(!await confirmDlg('友達のキャラ「'+(g.name||'友達')+'」を削除する？\n登録した画像も一緒に消えるよ。','削除')) return;
+      await imageDbDelete('guests',g.id);
+      const c=getCast(); c.guests=c.guests.filter(x=>x!==g.id); store.imageCast=c; save();
+      renderGuests(); toast('削除しました');
+    });
+    acts.appendChild(saveBtn); acts.appendChild(delBtn);
+    card.appendChild(name); card.appendChild(memo); card.appendChild(slots); card.appendChild(acts);
+    wrap.appendChild(card);
+  });
+  $('btnAddGuest').style.display=guests.length>=MAX_GUESTS?'none':'block';
+}
+$('btnAddGuest').addEventListener('click',async()=>{
+  const guests=await loadGuests();
+  if(guests.length>=MAX_GUESTS){ toast('友達のキャラは5人までだよ'); return; }
+  await imageDbPut('guests',{id:'guest_'+uid(),name:'友達'+(guests.length+1),memo:'',images:[null,null],created:Date.now(),updated:Date.now()});
+  renderGuests(); toast('名前と画像を登録してね');
+});
+$('guestFile').addEventListener('change',async e=>{
+  const file=e.target.files&&e.target.files[0]; e.target.value='';
+  const t=guestUploadTarget; guestUploadTarget=null;
+  if(!file||!t) return;
+  if(!file.type.startsWith('image/')){ toast('画像ファイルを選んでね'); return; }
+  if(file.size>15*1024*1024){ toast('画像は15MB以下にしてね'); return; }
+  try{
+    const cur=await imageDbGet('guests',t.gid); if(!cur) return;
+    cur.images=cur.images||[null,null];
+    cur.images[t.slot]={blob:file,name:file.name||'画像'};
+    cur.updated=Date.now();
+    await imageDbPut('guests',cur); renderGuests(); toast('画像を保存しました');
+  }catch(err){ toast('保存できませんでした：'+err.message); }
+});
 $('btnGenToChat').addEventListener('click',async()=>{
   if(!genViewer.id) return;
   if(await addGeneratedToChat(genViewer.id)){
