@@ -70,6 +70,7 @@ header .title .model{font-size:11px;color:var(--sub)}
 .msg .time{font-size:10px;color:var(--sub);margin-top:4px;text-align:right}
 .msg.assistant .time{text-align:right}
 .msg .usedModel{font-size:10px;color:var(--sub);margin-top:2px;text-align:right;opacity:.75}
+.msg .msgCost{font-size:10px;color:var(--sub);margin-top:1px;text-align:right;opacity:.75}
 .dateDiv{
   text-align:center;font-size:11px;color:var(--sub);margin:16px 0 12px;
   display:flex;align-items:center;gap:10px;
@@ -421,6 +422,7 @@ header .title .model{font-size:11px;color:var(--sub)}
     <div class="field">
       <label>💰 使用量・残高の管理</label>
       <div class="hint" id="usageSummary" style="margin-bottom:10px"></div>
+      <label class="em-toggle" style="font-weight:400"><input type="checkbox" id="setShowMsgCost"><span>会話ごとの料金を吹き出しの下に表示する<br><small style="color:var(--sub)">オフにしても記録は続けるよ。ぴことの会話に浸りたい時はオフにしてね。</small></span></label>
       <label style="font-weight:400;font-size:12px">クレジット残高（ドル・会社ごと）※追加購入したらここを書き換えてね</label>
       <div id="creditRows" style="margin-top:6px"></div>
       <label style="font-weight:400;font-size:12px;margin-top:10px">為替レート（円/ドル）</label>
@@ -949,6 +951,7 @@ function migrate(s){
   if(!Array.isArray(s.imageCast.guests)) s.imageCast.guests=[];
   if(typeof s.imagePairForSingle!=='boolean') s.imagePairForSingle=false;
   if(!Array.isArray(s.drawRooms)) s.drawRooms=[];
+  if(typeof s.showMsgCost!=='boolean') s.showMsgCost=true;
   if(typeof s.userName!=='string'||!s.userName.trim()) s.userName='みい';
   if(typeof s.aiName!=='string'||!s.aiName.trim()) s.aiName='ぴこ';
   if(typeof s.appName!=='string'||!s.appName.trim()) s.appName='ぴこチャット';
@@ -1160,7 +1163,8 @@ function renderChat(){
     const name = m.role==='user' ? store.userName : threadCharacter.name;
     const timeHtml = m.ts ? '<div class="time">'+new Date(m.ts).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+'</div>' : '';
     const hasModel = (m.role==='assistant' && m.usedModel);
-    div.innerHTML='<div class="bubble"><div class="name"></div><span class="txt"></span>'+timeHtml+(hasModel?'<div class="usedModel"></div>':'')+'<button class="del" data-i="'+i+'">✕</button></div>';
+    const hasCost=(m.role==='assistant'&&store.showMsgCost!==false&&m.cost&&typeof m.cost==='object');
+    div.innerHTML='<div class="bubble"><div class="name"></div><span class="txt"></span>'+timeHtml+(hasModel?'<div class="usedModel"></div>':'')+(hasCost?'<div class="msgCost"></div>':'')+'<button class="del" data-i="'+i+'">✕</button></div>';
     div.querySelector('.name').textContent=name;
     div.querySelector('.txt').textContent=m.content;
     if(m.imageId){
@@ -1179,6 +1183,15 @@ function renderChat(){
       }).catch(()=>{});
     }
     if(hasModel) div.querySelector('.usedModel').textContent='使用モデル: '+String(m.usedModel);
+    if(hasCost){
+      const c=m.cost;
+      let txt;
+      if(typeof c.usd==='number') txt='今回：'+imageUsdText(c.usd);
+      else txt='今回：金額不明（単価表にないモデル）';
+      if(c.image) txt+=c.estimated?'（イラスト・推定）':'（イラスト）';
+      else if(c.inTok||c.outTok) txt+='・入力'+(c.inTok||0).toLocaleString()+'／出力'+(c.outTok||0).toLocaleString()+'トークン';
+      div.querySelector('.msgCost').textContent=txt;
+    }
     chatArea.appendChild(div);
   });
   chatArea.scrollTop = chatArea.scrollHeight;
@@ -1202,6 +1215,10 @@ function renderThreads(filter=''){
     d.innerHTML='<div class="tinfo"><div class="tname"></div><div class="tmeta"><span class="tchar"></span>・'+date+'・'+t.messages.length+'件</div></div><button class="tedit" style="color:var(--sub);font-size:16px;padding:8px">✏️</button><button class="tdel">🗑</button>';
     d.querySelector('.tname').textContent=t.title||'(無題の会話)';
     d.querySelector('.tchar').textContent=characterForThread(t).name;
+    if(t.usage&&Number(t.usage.usd)>0){
+      const sp=document.createElement('span'); sp.textContent='・累計 '+formatImageYen(Number(t.usage.usd)*(Number(store.fx)||150));
+      d.querySelector('.tmeta').appendChild(sp);
+    }
     d.querySelector('.tedit').addEventListener('click',async e=>{
       e.stopPropagation();
       const name=await promptDlg('会話のタイトルを入力してね', t.title||'', '変更');
@@ -1312,9 +1329,12 @@ async function send(){
       if(data.usage){ ui=data.usage.prompt_tokens||0; uo=data.usage.completion_tokens||0; }
     }
 
-    t.messages.push({role:'assistant',content:reply||'(応答が空でした)',ts:Date.now(),usedModel:prov.name+' / '+usedModel});
+    const msgUsd=(ui||uo)?calcUsd(mv,ui,uo):null;
+    const newMsg={role:'assistant',content:reply||'(応答が空でした)',ts:Date.now(),usedModel:prov.name+' / '+usedModel};
+    if(ui||uo) newMsg.cost={inTok:ui,outTok:uo,usd:msgUsd};
+    t.messages.push(newMsg);
     if(ui||uo){
-      const usd=calcUsd(mv,ui,uo);
+      const usd=msgUsd;
       t.usage=t.usage||{inTok:0,outTok:0,usd:0};
       t.usage.inTok+=ui; t.usage.outTok+=uo; if(usd!==null) t.usage.usd+=usd;
       store.usage=store.usage||{inTok:0,outTok:0,usd:0};
@@ -1645,6 +1665,7 @@ function renderCreditRows(){
 }
 
 function openSettings(){
+  $('setShowMsgCost').checked=store.showMsgCost!==false;
   renderProvKeys();
   editCustoms=(store.customProviders||[]).map(c=>Object.assign({},c));
   renderCustomProvs();
@@ -1828,7 +1849,8 @@ $('importFile').addEventListener('change',async e=>{
             content: typeof m.content==='string' ? m.content : String(m.content??''),
             ts: Number(m.ts)||undefined,
             usedModel: typeof m.usedModel==='string' ? m.usedModel : undefined,
-             imageId: typeof m.imageId==='string' ? m.imageId : undefined
+             imageId: typeof m.imageId==='string' ? m.imageId : undefined,
+            cost: (m.cost&&typeof m.cost==='object') ? {inTok:Number(m.cost.inTok)||0,outTok:Number(m.cost.outTok)||0,usd:typeof m.cost.usd==='number'?m.cost.usd:null,image:!!m.cost.image,estimated:!!m.cost.estimated} : undefined
           }))
       }));
     data.threads=clean;
@@ -2643,7 +2665,9 @@ async function addGeneratedToChat(imageId){
   const rec=await imageDbGet('generated',imageId);
   if(!rec){ toast('生成画像が見つかりません'); return false; }
   const t=ensureThread(characterForThread(currentThread()).id);
-  t.messages.push({role:'assistant',content:'🎨 イラストを生成しました',imageId:imageId,ts:Date.now(),usedModel:'OpenAI / '+rec.model});
+  const imgMsg={role:'assistant',content:'🎨 イラストを生成しました',imageId:imageId,ts:Date.now(),usedModel:'OpenAI / '+rec.model};
+  if(rec.cost&&typeof rec.cost.usd==='number') imgMsg.cost={usd:rec.cost.usd,image:true,estimated:!!rec.cost.estimated};
+  t.messages.push(imgMsg);
   t.updated=Date.now(); save(); renderHeader(); renderChat();
   toast('画像をチャットに追加しました');
   return true;
@@ -2821,6 +2845,7 @@ $('btnGenEdit').addEventListener('click',async()=>{
   await enterEditMode(id);
 });
 $('imageStyle').addEventListener('change',()=>{ if(editBase) $('editRestyle').checked=true; });
+$('setShowMsgCost').addEventListener('change',()=>{ store.showMsgCost=$('setShowMsgCost').checked; save(); renderChat(); toast(store.showMsgCost?'会話ごとの料金を表示するよ':'会話ごとの料金を隠したよ'); });
 $('btnClearImageForm').addEventListener('click',async()=>{
   const hasText=$('imagePrompt').value.trim().length>0;
   const hasExtras=extraRefs.length>0;
@@ -3322,7 +3347,10 @@ function buildDrawInstructions(room,ctx,ss){
   }else{
     const c=characterById(room.persona);
     const sys=c?(c.system||'')+(c.knowledge&&c.knowledge.trim()?'\n\n【ナレッジ】\n'+c.knowledge:''):'';
-    persona='Stay in character as described below while helping the user make illustrations. Reply in Japanese, in character, but keep replies short (one to three sentences) because the illustration is the main focus.\n\n--- CHARACTER ---\n'+sys+'\n--- END CHARACTER ---';
+    persona='Your MAIN JOB is making illustrations with the image_generation tool. You speak as the character described below, but drawing always comes first.\n'
+      +'- When the user asks for a picture (描いて, 続き, 漫画にして, 直して, etc.), call the image_generation tool FIRST in this same turn. Do not reply with only roleplay or only words instead of drawing. Do not turn a drawing request into a roleplay scene.\n'
+      +'- After the tool call, add one or two short sentences in Japanese, in character.\n'
+      +'- Only when the user is clearly just chatting (not asking for a picture) reply with words only, and keep it short.\n\n--- CHARACTER ---\n'+sys+'\n--- END CHARACTER ---';
   }
   const styleBlocks=['normal','chibiPop','chibiSoft'].map(st=>{
     const txt=drawStyleText(st,ss);
