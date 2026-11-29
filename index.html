@@ -1799,6 +1799,42 @@ async function collectImageReferences(style){
   }
   return refs;
 }
+/* ---- 送信用に参考画像をコピー＆縮小 ----
+   iOS SafariではIndexedDBから取り出したBlobをそのままFormDataに入れると
+   送信データが壊れることがあるため、一度メモリ上にコピーしてから
+   長辺1536pxのJPEGに変換して送る。保存済みの元画像は変更しない。 */
+const REF_SEND_MAX_SIDE=1536;
+async function prepareRefForSend(ref){
+  let buf;
+  try{ buf=await ref.blob.arrayBuffer(); }
+  catch(e){ throw new Error('参考画像「'+(IMAGE_REF_LABELS[ref.id]||ref.name)+'」を読み込めませんでした。画像ライブラリで登録し直してね。'); }
+  const copy=new Blob([buf],{type:ref.blob.type||'image/png'});
+  try{
+    const url=URL.createObjectURL(copy);
+    const img=await new Promise((resolve,reject)=>{
+      const im=new Image();
+      im.onload=()=>resolve(im);
+      im.onerror=()=>reject(new Error('decode'));
+      im.src=url;
+    });
+    URL.revokeObjectURL(url);
+    const w=img.naturalWidth, h=img.naturalHeight;
+    if(!w||!h) throw new Error('size');
+    const scale=Math.min(1,REF_SEND_MAX_SIDE/Math.max(w,h));
+    const cw=Math.max(1,Math.round(w*scale)), ch=Math.max(1,Math.round(h*scale));
+    const canvas=document.createElement('canvas');
+    canvas.width=cw; canvas.height=ch;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,cw,ch); /* 透過PNGの背景を白にする */
+    ctx.drawImage(img,0,0,cw,ch);
+    const out=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.9));
+    canvas.width=canvas.height=0;
+    if(out&&out.size) return {blob:out,ext:'jpg'};
+  }catch(e){ /* 変換できない時はコピーしたデータをそのまま送る */ }
+  const mime=copy.type;
+  const ext=mime.includes('jpeg')||mime.includes('jpg')?'jpg':mime.includes('webp')?'webp':'png';
+  return {blob:copy,ext};
+}
 function buildImagePrompt(userPrompt,styleSettings,style){
   const styleText=style==='normal'?styleSettings.normal:style==='chibiPop'?styleSettings.chibiPop:styleSettings.chibiSoft;
   return [
@@ -1859,6 +1895,7 @@ $('btnGenerateImage').addEventListener('click',async()=>{
   $('imageGenerateStatus').textContent='参考画像を準備しています…';
   $('imagePreviewLarge').style.display='none';
   $('btnAddGeneratedToChat').style.display='none';
+  let sendInfo='';
   try{
     const style=$('imageStyle').value;
     const settings=await imageDbGet('settings','styles')||{};
@@ -1880,16 +1917,20 @@ $('btnGenerateImage').addEventListener('click',async()=>{
       : '参考画像なしで生成しています。少し時間がかかるよ…';
     let res;
     if(refs.length){
+      $('imageGenerateStatus').textContent='参考画像を送信用に整えています…';
+      const prepared=[];
+      for(const r of refs) prepared.push(await prepareRefForSend(r));
+      const totalKb=Math.round(prepared.reduce((a,p)=>a+p.blob.size,0)/1024);
+      sendInfo='参考画像'+prepared.length+'枚・合計'+totalKb.toLocaleString()+'KB';
+      $('imageGenerateStatus').textContent='参考画像'+prepared.length+'枚を添付して生成しています。少し時間がかかるよ…';
       const form=new FormData();
       form.append('model',model);
       form.append('prompt',fullPrompt);
       form.append('size',size);
       form.append('quality',quality);
       form.append('n','1');
-      refs.forEach((r,i)=>{
-        const mime=r.blob.type||'image/png';
-        const ext=mime.includes('jpeg')||mime.includes('jpg')?'jpg':mime.includes('webp')?'webp':'png';
-        form.append('image[]',r.blob,r.id+'_'+i+'.'+ext);
+      prepared.forEach((p,i)=>{
+        form.append('image[]',p.blob,refs[i].id+'_'+i+'.'+p.ext);
       });
       // iOS Safariを含む環境でモデル項目が欠落しないよう、添付後に明示設定して検証
       form.set('model',model);
@@ -1925,7 +1966,7 @@ $('btnGenerateImage').addEventListener('click',async()=>{
   }catch(err){
     let msg=err.message||'不明なエラー';
     if(/Failed to fetch|NetworkError/i.test(msg)) msg='APIに接続できませんでした。ブラウザの通信制限（CORS）またはネットワークを確認してね。';
-    $('imageGenerateStatus').textContent='生成できませんでした：'+msg;
+    $('imageGenerateStatus').textContent='生成できませんでした：'+msg+(sendInfo?'（送信内容：'+sendInfo+'）':'');
     toast('画像生成に失敗しました');
   }finally{
     btn.disabled=false; btn.classList.remove('image-generating');
