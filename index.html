@@ -229,6 +229,13 @@ header .title .model{font-size:11px;color:var(--sub)}
 #genViewerMeta{font-size:11px;color:var(--sub);line-height:1.6;margin-bottom:8px;white-space:pre-wrap}
 #genViewerPrompt{font-size:13px;line-height:1.7;background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:14px;white-space:pre-wrap;word-break:break-word}
 .chat-img-deleted{font-size:11px;color:var(--sub);margin-top:6px}
+#editModeBox{display:none;background:var(--panel);border:1.5px solid var(--accent);border-radius:14px;padding:12px;margin-bottom:14px}
+#editModeBox.on{display:block}
+#editModeBox .em-title{font-size:13px;font-weight:800;color:var(--accent-dark);margin-bottom:8px}
+#editBaseImg{width:100%;max-height:38vh;object-fit:contain;border-radius:10px;background:var(--bg);display:block;margin-bottom:8px}
+#editBaseInfo{font-size:11px;color:var(--sub);line-height:1.6;white-space:pre-wrap;word-break:break-word;margin-bottom:8px;max-height:9em;overflow-y:auto}
+.em-toggle{display:flex;align-items:flex-start;gap:8px;font-size:13px;line-height:1.5;margin-bottom:10px}
+.em-toggle input{width:20px;height:20px;flex:none;margin-top:1px;accent-color:var(--accent)}
 
 </style>
 </head>
@@ -491,8 +498,16 @@ header .title .model{font-size:11px;color:var(--sub)}
     <h2>イラストを生成</h2>
   </div>
   <div class="pbody" id="imageGenerateBody">
+    <div id="editModeBox">
+      <div class="em-title">✏️ 修正モード：このイラストを直すよ</div>
+      <img id="editBaseImg" alt="直すイラスト">
+      <div id="editBaseInfo"></div>
+      <label class="em-toggle"><input type="checkbox" id="editRestyle"><span>🎨 下の「イラストスタイル」で選んだ絵柄に描き直す<br><small style="color:var(--sub)">ちびキャラにしたい時などはオンにしてね。スタイルを変えると自動でオンになるよ。オンの時は「直したいところ」が空でも大丈夫だよ。</small></span></label>
+      <label class="em-toggle"><input type="checkbox" id="editUseRefs" checked><span>参考画像（全身・顔・キャラ資料）も一緒に送る<br><small style="color:var(--sub)">オンだと二人の見た目が崩れにくいよ。オフだと入力の料金が少し安くなるよ。</small></span></label>
+      <button class="btn gray" type="button" id="btnExitEditMode" style="margin:0">修正をやめて新しく作る</button>
+    </div>
     <div class="field">
-      <label>📝 描きたい内容</label>
+      <label id="imagePromptLabel">📝 描きたい内容</label>
       <textarea id="imagePrompt" class="image-prompt" placeholder="例：みいとぴこがクリスマスの街を歩いている。二人とも笑顔で、夜のイルミネーションがきらきらしている。"></textarea>
     </div>
     <div class="image-options">
@@ -529,6 +544,7 @@ header .title .model{font-size:11px;color:var(--sub)}
         </select>
       </div>
     </div>
+    <label class="em-toggle" style="margin-top:2px"><input type="checkbox" id="imageStripReal"><span>🚫 実写っぽい言葉を外してから送る<br><small style="color:var(--sub)">「photorealistic」「RAW photo」「実写」「一眼レフ」など、英語・日本語ほかの写真っぽい言葉を自動で外すよ。外した言葉は生成の時に表示するね。</small></span></label>
     <div class="image-note">登録済みの参考画像（全身・顔・キャラクター資料・選択したスタイル資料）を自動で添付します。OpenAIの画像生成APIを利用するため、通常のチャットとは別にAPI利用料金が発生します。参考画像は生成リクエスト時にOpenAIへ送信されます。</div>
     <div id="imageCostEstimate" style="background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:12px;margin:10px 0 12px">
       <div style="font-size:12px;font-weight:700;color:var(--accent-dark);margin-bottom:5px">💰 生成料金の目安</div>
@@ -537,8 +553,10 @@ header .title .model{font-size:11px;color:var(--sub)}
     </div>
     <button class="btn" id="btnGenerateImage" type="button">🎨 イラストを生成する</button>
     <div id="imageGenerateStatus" aria-live="polite"></div>
+    <div id="imageRealNote" class="image-note" style="margin:0 0 8px;display:none"></div>
     <img id="imagePreviewLarge" class="image-preview-large" alt="生成したイラスト">
     <button class="btn ghost" id="btnAddGeneratedToChat" type="button" style="display:none">この画像をチャットに追加</button>
+    <button class="btn ghost" id="btnEditGenerated" type="button" style="display:none">✏️ このイラストを直す</button>
     <button class="btn gray" id="btnOpenGenGallery" type="button">🖼️ 生成したイラスト一覧を見る</button>
   </div>
 </div>
@@ -554,6 +572,7 @@ header .title .model{font-size:11px;color:var(--sub)}
     <div id="genViewerMeta"></div>
     <div id="genViewerPrompt"></div>
     <button class="btn" id="btnGenSave" type="button">📥 写真に保存</button>
+    <button class="btn ghost" id="btnGenEdit" type="button">✏️ このイラストを直す</button>
     <button class="btn ghost" id="btnGenToChat" type="button">💬 チャットに追加</button>
     <button class="btn gray" id="btnGenDelete" type="button">🗑 このイラストを削除</button>
     <div class="ref-status">「写真に保存」で共有画面が出たら「画像を保存」を選んでね。共有画面が出ない時は、画像を長押しして「"写真"に追加」でも保存できるよ。</div>
@@ -733,6 +752,7 @@ function migrate(s){
   }
   /* 画像生成の実費記録（イラストを削除しても金額の記録は残す） */
   if(!Array.isArray(s.imageUsage)) s.imageUsage=[];
+  if(typeof s.imageStripReal!=='boolean') s.imageStripReal=true;
   if(typeof s.userName!=='string'||!s.userName.trim()) s.userName='みい';
   if(typeof s.aiName!=='string'||!s.aiName.trim()) s.aiName='ぴこ';
   if(typeof s.appName!=='string'||!s.appName.trim()) s.appName='ぴこチャット';
@@ -1834,10 +1854,61 @@ $('btnSaveImageLibrary').addEventListener('click',async()=>{
 let latestGeneratedImageId=null;
 let latestGeneratedObjectUrl=null;
 const IMAGE_MODEL_DEFAULT='gpt-image-2.6-flare';
+let editBase=null; /* 修正モードの元イラスト {id,blob,url,rootPrompt,editHistory,size} */
+function setEditModeUi(){
+  const on=!!editBase;
+  $('editModeBox').classList.toggle('on',on);
+  $('imagePromptLabel').textContent=on?'✏️ 直したいところ':'📝 描きたい内容';
+  $('imagePrompt').placeholder=on
+    ?'例：マフラーを白にして。みいの表情をもう少し照れた感じに。'
+    :'例：みいとぴこがクリスマスの街を歩いている。二人とも笑顔で、夜のイルミネーションがきらきらしている。';
+  $('btnGenerateImage').textContent=on?'✏️ この内容で直す':'🎨 イラストを生成する';
+  if(on){
+    $('editBaseImg').src=editBase.url;
+    let info='元のプロンプト：\n'+(editBase.rootPrompt||'（記録なし）');
+    if(editBase.editHistory.length) info+='\n\nこれまでの修正：\n'+editBase.editHistory.map((h,i)=>(i+1)+'. '+h).join('\n');
+    $('editBaseInfo').textContent=info;
+  }else{
+    $('editBaseImg').removeAttribute('src');
+  }
+}
+function clearEditBase(){
+  if(editBase&&editBase.url) URL.revokeObjectURL(editBase.url);
+  editBase=null;
+}
+function genRootPrompt(r){ return typeof r.rootPrompt==='string'?r.rootPrompt:(r.prompt||''); }
+function genEditHistory(r){ return Array.isArray(r.editHistory)?r.editHistory.slice():[]; }
+function setEditBaseFromRecord(r){
+  clearEditBase();
+  editBase={id:r.id,blob:r.blob,url:URL.createObjectURL(r.blob),rootPrompt:genRootPrompt(r),editHistory:genEditHistory(r),size:r.size||'',style:r.style||''};
+  if(editBase.size && [...$('imageSize').options].some(o=>o.value===editBase.size)) $('imageSize').value=editBase.size;
+  if(editBase.style && [...$('imageStyle').options].some(o=>o.value===editBase.style)) $('imageStyle').value=editBase.style;
+  $('editRestyle').checked=false;
+}
+async function enterEditMode(imageId){
+  $('imageStripReal').checked=store.imageStripReal!==false;
+  $('imageRealNote').style.display='none';
+  const r=await imageDbGet('generated',imageId);
+  if(!r||!r.blob){ toast('直すイラストが見つかりません'); return; }
+  setEditBaseFromRecord(r);
+  ['genViewerPanel','imageLibraryPanel'].forEach(id=>$(id).classList.remove('open'));
+  $('imageGeneratePanel').classList.add('open');
+  $('imagePrompt').value='';
+  $('imagePreviewLarge').style.display='none';
+  $('btnAddGeneratedToChat').style.display='none';
+  $('btnEditGenerated').style.display='none';
+  $('imageGenerateStatus').textContent='';
+  setEditModeUi(); updateImageCostEstimate();
+  const body=$('imageGeneratePanel').querySelector('.pbody'); if(body) body.scrollTop=0;
+}
 function openImageGenerate(){
+  clearEditBase(); setEditModeUi();
+  $('imageStripReal').checked=store.imageStripReal!==false;
+  $('imageRealNote').style.display='none';
   $('imageGeneratePanel').classList.add('open');
   $('imagePreviewLarge').style.display='none';
   $('btnAddGeneratedToChat').style.display='none';
+  $('btnEditGenerated').style.display='none';
   $('imageGenerateStatus').textContent='';
   updateImageCostEstimate();
   $('imagePrompt').focus();
@@ -1898,16 +1969,46 @@ async function prepareRefForSend(ref){
   const ext=mime.includes('jpeg')||mime.includes('jpg')?'jpg':mime.includes('webp')?'webp':'png';
   return {blob:copy,ext};
 }
+/* ---- 実写っぽい言葉を外す（英語・日本語・中国語・韓国語） ---- */
+const REAL_WORD_RE_EN=/\b(?:photo[- ]?realistic|photorealism|hyper[- ]?realistic|hyperrealism|ultra[- ]?realistic|realistic|realism|raw photo|photograph(?:y|ic|s)?|photos?|dslr|mirrorless|\d{2,3}\s?mm(?:\s?lens)?|f\/\d+(?:\.\d+)?|film grain|live[- ]action|real (?:person|people|human)|skin pores|skin texture|subsurface scattering|8k uhd|uhd|canon eos|nikon|sony a\d+|unreal engine|octane render|3d render)\b/gi;
+const REAL_WORDS_OTHER=['フォトリアリスティック','フォトリアル','フォトグラフ','実写風','実写化','実写','写真風','写真のような','写真みたいな','写真','超リアル','リアル調','リアル系','リアルな質感','リアルな肌','肌の質感','毛穴','一眼レフ','ミラーレス','レンズ','3DCG','CG風','写实','写真感','真人','照片','摄影','실사','사진','포토리얼'].sort((a,b)=>b.length-a.length);
+function stripRealWords(text){
+  const removed=[];
+  let out=String(text||'').replace(REAL_WORD_RE_EN,m=>{ removed.push(m); return ''; });
+  REAL_WORDS_OTHER.forEach(w=>{ if(out.includes(w)){ removed.push(w); out=out.split(w).join(''); } });
+  out=out.replace(/[ \t]{2,}/g,' ').replace(/([,，、])(?:\s*[,，、])+/g,'$1').replace(/^\s*[,，、]\s*|\s*[,，、]\s*$/gm,'').trim();
+  const uniq=[...new Set(removed.map(w=>w.trim()).filter(Boolean))];
+  return {text:out,removed:uniq};
+}
+const NO_PHOTO_RULE='IMPORTANT: The output must be a 2D anime illustration, never a photograph and never a photorealistic or 3D render. If the request mentions photography, cameras, lenses, film, realistic skin or similar terms in any language, treat them only as hints for composition, pose, lighting, outfit and background, and draw everything in the selected 2D illustration style.';
+const NO_PHOTO_FINAL='FINAL REMINDER: Draw this as a 2D anime illustration in the style described above. Not a photo.';
 function buildImagePrompt(userPrompt,styleSettings,style){
   const styleText=style==='normal'?styleSettings.normal:style==='chibiPop'?styleSettings.chibiPop:styleSettings.chibiSoft;
   return [
     'Create a polished 2D anime illustration based on the user request below.',
     'Use the attached reference images to preserve the two characters identities, facial features, hair, eye colors, body proportions, and visual consistency. The full-body and character sheets are identity references; the selected chibi sheet is a style reference.',
     'Character identity: Piko has pale silver-white hair and reddish red eyes, slim build, not muscular. Mii has light blonde long wavy hair, purple eyes, and a ribbon. They are adults. Their height difference is 17 cm (Piko 172 cm, Mii 155 cm).',
-    'Do not turn the illustration photorealistic. Keep it clearly 2D anime artwork.',
+    NO_PHOTO_RULE,
     'STYLE RULES:\n'+styleText,
-    'USER SCENE REQUEST:\n'+userPrompt
+    'USER SCENE REQUEST:\n'+userPrompt,
+    NO_PHOTO_FINAL
   ].join('\n\n');
+}
+function buildEditPrompt(instruction,styleSettings,style,hasRefs,restyle){
+  const styleText=style==='normal'?styleSettings.normal:style==='chibiPop'?styleSettings.chibiPop:styleSettings.chibiSoft;
+  const isChibi=style==='chibiPop'||style==='chibiSoft';
+  return [
+    'Edit the FIRST attached image. It is the illustration to revise.',
+    restyle
+      ?'Redraw the first image in the NEW art style described in STYLE RULES. Keep the same scene, characters, poses, expressions, outfits, props and background, but change the body proportions, line art and coloring to match the new style.'+(instruction?' Also apply the requested change below.':'')
+      :'Apply ONLY the requested change below. Keep everything else the same as the first image: composition, framing, poses, characters, outfits, background, lighting, colors and art style.',
+    hasRefs?'The other attached images are character references only. Use them to keep the two characters faces, hair, eye colors and outfits consistent'+(isChibi&&restyle?' (the chibi sheet shows the target style)':'')+'. Do not copy their composition, poses or backgrounds.':'',
+    NO_PHOTO_RULE,
+    'Character identity: Piko has pale silver-white hair and reddish red eyes, slim build, not muscular. Mii has light blonde long wavy hair, purple eyes, and a ribbon. They are adults. Their height difference is 17 cm (Piko 172 cm, Mii 155 cm).',
+    'STYLE RULES:\n'+styleText,
+    instruction?'REQUESTED CHANGE:\n'+instruction:'',
+    NO_PHOTO_FINAL
+  ].filter(Boolean).join('\n\n');
 }
 /* ---- 画像生成の料金 ----
    GPT-Image-2.5 / 2.6（Flare・Sunburst）の単価（$ / 100万トークン）：
@@ -1965,8 +2066,16 @@ async function updateImageCostEstimate(){
   const same=[...log].reverse().find(u=>u.model===model&&u.size===size&&u.quality===quality);
   const m=imageMonthSummary();
   const monthText=m.count?' 今月はここまで'+m.count+'枚・合計 '+imageUsdText(m.usd)+'。':'';
+  if(editBase){
+    const lastEdit=[...log].reverse().find(u=>u.edit&&u.model===model&&u.quality===quality);
+    if(lastEdit){
+      main.textContent=imageUsdText(lastEdit.usd)+'（前回の修正の実際の金額）';
+      details.textContent='同じモデル・画質で前回イラストを直した時の金額だよ。参考画像のオン・オフや内容で少し変わるよ。'+monthText;
+      return;
+    }
+  }
   if(same){
-    main.textContent=imageUsdText(same.usd)+'（前回の実際の金額）';
+    main.textContent=imageUsdText(same.usd)+'（前回の実際の金額）'+(editBase?' ※修正は少し高めになるよ':'');
     details.textContent='同じ設定（'+model+'／'+size+'／'+qualityLabel+'）で前回生成した時に、OpenAIから返ってきた使用量で計算した金額だよ。'
       +'（テキスト入力'+same.textIn.toLocaleString()+'・画像入力'+same.imageIn.toLocaleString()+'・画像出力'+same.out.toLocaleString()+'トークン）'
       +' 内容や参考画像によって少し変わるよ。'+monthText;
@@ -1986,8 +2095,22 @@ async function updateImageCostEstimate(){
   $(id).addEventListener('change',updateImageCostEstimate);
 });
 $('btnGenerateImage').addEventListener('click',async()=>{
-  const prompt=$('imagePrompt').value.trim();
-  if(!prompt){ toast('描きたい内容を入力してね'); $('imagePrompt').focus(); return; }
+  const rawPrompt=$('imagePrompt').value.trim();
+  const editing=editBase?{...editBase,editHistory:editBase.editHistory.slice()}:null;
+  const restyle=!!(editing&&$('editRestyle').checked);
+  if(!rawPrompt&&!restyle){ toast(editing?'直したいところを入力してね':'描きたい内容を入力してね'); $('imagePrompt').focus(); return; }
+  /* 実写っぽい言葉を外す（記録には元の文章を残す） */
+  let sendPrompt=rawPrompt;
+  $('imageRealNote').style.display='none';
+  if(rawPrompt&&$('imageStripReal').checked){
+    const st=stripRealWords(rawPrompt);
+    sendPrompt=st.text;
+    if(st.removed.length){
+      $('imageRealNote').textContent='🚫 外した言葉：'+st.removed.join('、');
+      $('imageRealNote').style.display='block';
+    }
+  }
+  const prompt=rawPrompt;
   const apiKey=keyOf('openai');
   if(!apiKey){ toast('設定からOpenAIのAPIキーを登録してね'); openSettings(); return; }
   const btn=$('btnGenerateImage');
@@ -1995,6 +2118,7 @@ $('btnGenerateImage').addEventListener('click',async()=>{
   $('imageGenerateStatus').textContent='参考画像を準備しています…';
   $('imagePreviewLarge').style.display='none';
   $('btnAddGeneratedToChat').style.display='none';
+  $('btnEditGenerated').style.display='none';
   let sendInfo='';
   try{
     const style=$('imageStyle').value;
@@ -2004,8 +2128,8 @@ $('btnGenerateImage').addEventListener('click',async()=>{
       chibiPop:typeof settings.chibiPop==='string'?settings.chibiPop:DEFAULT_CHIBI_POP_STYLE,
       chibiSoft:typeof settings.chibiSoft==='string'?settings.chibiSoft:DEFAULT_CHIBI_SOFT_STYLE
     };
-    const refs=await collectImageReferences(style);
-    const fullPrompt=buildImagePrompt(prompt,styleSettings,style);
+    const refs=(editing&&!$('editUseRefs').checked)?[]:await collectImageReferences(style);
+    const fullPrompt=editing?buildEditPrompt(sendPrompt,styleSettings,style,refs.length>0,restyle):buildImagePrompt(sendPrompt,styleSettings,style);
     // 選択欄の値を文字列として確定し、空値や未取得時は既定モデルを使う
     const selectedModel=$('imageModel') ? $('imageModel').value : '';
     const model=String(selectedModel||IMAGE_MODEL_DEFAULT).trim();
@@ -2016,13 +2140,16 @@ $('btnGenerateImage').addEventListener('click',async()=>{
       ? '参考画像'+refs.length+'枚を添付して生成しています。少し時間がかかるよ…'
       : '参考画像なしで生成しています。少し時間がかかるよ…';
     let res;
-    if(refs.length){
-      $('imageGenerateStatus').textContent='参考画像を送信用に整えています…';
+    if(refs.length||editing){
+      $('imageGenerateStatus').textContent='画像を送信用に整えています…';
+      const sendRefs=editing?[{id:'base',blob:editing.blob,name:'直すイラスト'}].concat(refs):refs;
       const prepared=[];
-      for(const r of refs) prepared.push(await prepareRefForSend(r));
+      for(const r of sendRefs) prepared.push(await prepareRefForSend(r));
       const totalKb=Math.round(prepared.reduce((a,p)=>a+p.blob.size,0)/1024);
-      sendInfo='参考画像'+prepared.length+'枚・合計'+totalKb.toLocaleString()+'KB';
-      $('imageGenerateStatus').textContent='参考画像'+prepared.length+'枚を添付して生成しています。少し時間がかかるよ…';
+      sendInfo=(editing?'直すイラスト1枚＋参考画像'+refs.length+'枚':'参考画像'+prepared.length+'枚')+'・合計'+totalKb.toLocaleString()+'KB';
+      $('imageGenerateStatus').textContent=editing
+        ?'イラストを直しています'+(refs.length?'（参考画像'+refs.length+'枚つき）':'')+'。少し時間がかかるよ…'
+        :'参考画像'+prepared.length+'枚を添付して生成しています。少し時間がかかるよ…';
       const form=new FormData();
       form.append('model',model);
       form.append('prompt',fullPrompt);
@@ -2030,7 +2157,7 @@ $('btnGenerateImage').addEventListener('click',async()=>{
       form.append('quality',quality);
       form.append('n','1');
       prepared.forEach((p,i)=>{
-        form.append('image[]',p.blob,refs[i].id+'_'+i+'.'+p.ext);
+        form.append('image[]',p.blob,sendRefs[i].id+'_'+i+'.'+p.ext);
       });
       // iOS Safariを含む環境でモデル項目が欠落しないよう、添付後に明示設定して検証
       form.set('model',model);
@@ -2056,10 +2183,15 @@ $('btnGenerateImage').addEventListener('click',async()=>{
     const id='gen_'+uid();
     const cost=calcImageUsage(model,data.usage);
     const createdAt=Date.now();
-    await imageDbPut('generated',{id,blob,type:'image/png',prompt,model,size,quality,created:createdAt,cost});
+    const rootPrompt=editing?editing.rootPrompt:prompt;
+    const styleLabel={normal:'通常アニメ調',chibiPop:'ちびキャラ① ポップ',chibiSoft:'ちびキャラ② ふんわり'}[style]||style;
+    const editNote=restyle?('絵柄を「'+styleLabel+'」に描き直し'+(prompt?'：'+prompt:'')):prompt;
+    const editHistory=editing?editing.editHistory.concat([editNote]):[];
+    const record={id,blob,type:'image/png',prompt:rootPrompt,rootPrompt,editHistory,parentId:editing?editing.id:null,model,size,quality,style,created:createdAt,cost};
+    await imageDbPut('generated',record);
     if(cost){
       store.imageUsage=store.imageUsage||[];
-      store.imageUsage.push({ts:createdAt,id,model,size,quality,textIn:cost.textIn,imageIn:cost.imageIn,out:cost.out,usd:cost.usd});
+      store.imageUsage.push({ts:createdAt,id,model,size,quality,edit:!!editing,textIn:cost.textIn,imageIn:cost.imageIn,out:cost.out,usd:cost.usd});
       /* 💰パネルの累計とOpenAIの使用額にも加算 */
       const tokIn=cost.textIn+cost.imageIn;
       store.usage=store.usage||{inTok:0,outTok:0,usd:0};
@@ -2075,9 +2207,17 @@ $('btnGenerateImage').addEventListener('click',async()=>{
     $('imagePreviewLarge').src=latestGeneratedObjectUrl;
     $('imagePreviewLarge').style.display='block';
     $('btnAddGeneratedToChat').style.display='block';
-    $('imageGenerateStatus').textContent=cost
-      ? 'できたよ！今回の料金：'+imageUsdText(cost.usd)+'。画像は「生成したイラスト一覧」に保存したよ。'
-      : 'できたよ！（今回は使用量が返ってこなかったので金額は不明だよ）画像は「生成したイラスト一覧」に保存したよ。';
+    $('btnEditGenerated').style.display='block';
+    const doneHead=editing?'直したよ！':'できたよ！';
+    $('imageGenerateStatus').textContent=(cost
+      ? doneHead+'今回の料金：'+imageUsdText(cost.usd)+'。画像は「生成したイラスト一覧」に保存したよ。'
+      : doneHead+'（今回は使用量が返ってこなかったので金額は不明だよ）画像は「生成したイラスト一覧」に保存したよ。')
+      +(editing?' 元のイラストも残ってるよ。続けて直すと、この新しいイラストに対して修正するよ。':'');
+    if(editing){
+      setEditBaseFromRecord(record);
+      $('imagePrompt').value='';
+      setEditModeUi();
+    }
     updateImageCostEstimate();
     toast('イラストを生成しました');
   }catch(err){
@@ -2129,7 +2269,7 @@ async function renderGenGallery(){
   renderImageMonthSummary();
   $('genSummary').textContent=all.length?'全'+all.length+'枚・合計 '+genFormatMB(total):'まだ生成したイラストはないよ';
   const q=$('genSearch').value.trim().toLowerCase();
-  const shown=q?all.filter(r=>String(r.prompt||'').toLowerCase().includes(q)):all;
+  const shown=q?all.filter(r=>(genRootPrompt(r)+' '+genEditHistory(r).join(' ')).toLowerCase().includes(q)):all;
   /* 一覧にないものは選択から外す */
   const ids=new Set(all.map(r=>r.id));
   genSelected.forEach(id=>{ if(!ids.has(id)) genSelected.delete(id); });
@@ -2189,7 +2329,10 @@ function openGenViewer(r){
   $('genViewerImg').src=genViewer.url;
   const costText=r.cost&&typeof r.cost.usd==='number'?'料金 '+imageUsdText(r.cost.usd):'料金 不明（記録前のイラスト）';
   $('genViewerMeta').textContent=genFormatDate(r.created)+'・'+(r.model||'モデル不明')+'・'+genFormatMB(r.blob.size||0)+'\n'+costText;
-  $('genViewerPrompt').textContent=r.prompt?'描きたい内容：\n'+r.prompt:'（描きたい内容の記録はありません）';
+  const root=genRootPrompt(r), hist=genEditHistory(r);
+  let ptxt=root?'描きたい内容：\n'+root:'（描きたい内容の記録はありません）';
+  if(hist.length) ptxt+='\n\n修正内容：\n'+hist.map((h,i)=>(i+1)+'. '+h).join('\n');
+  $('genViewerPrompt').textContent=ptxt;
   $('genViewerPanel').classList.add('open');
 }
 $('btnGenSave').addEventListener('click',async()=>{
@@ -2207,6 +2350,21 @@ $('btnGenSave').addEventListener('click',async()=>{
   }
   toast('画像を長押しして「"写真"に追加」で保存してね');
 });
+$('btnGenEdit').addEventListener('click',async()=>{
+  if(!genViewer.id) return;
+  const id=genViewer.id;
+  closeGenViewer();
+  await enterEditMode(id);
+});
+$('imageStyle').addEventListener('change',()=>{ if(editBase) $('editRestyle').checked=true; });
+$('imageStripReal').addEventListener('change',()=>{ store.imageStripReal=$('imageStripReal').checked; save(); });
+$('btnEditGenerated').addEventListener('click',()=>{ if(latestGeneratedImageId) enterEditMode(latestGeneratedImageId); });
+$('btnExitEditMode').addEventListener('click',()=>{
+  clearEditBase(); setEditModeUi(); updateImageCostEstimate();
+  $('imagePrompt').value='';
+  toast('新しく作るモードに戻しました');
+});
+document.querySelector('[data-close="imageGeneratePanel"]').addEventListener('click',()=>{ clearEditBase(); setEditModeUi(); });
 $('btnGenToChat').addEventListener('click',async()=>{
   if(!genViewer.id) return;
   if(await addGeneratedToChat(genViewer.id)){
