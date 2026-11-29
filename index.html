@@ -1980,19 +1980,36 @@ function stripRealWords(text){
   const uniq=[...new Set(removed.map(w=>w.trim()).filter(Boolean))];
   return {text:out,removed:uniq};
 }
+/* スタイル設定の文章から「◯頭身」を読み取る（例：4頭身、約2.5〜3頭身）。
+   画像ライブラリでスタイル文を書き換えると、ここも自動で変わる */
+function styleHeadRatio(styleText){
+  const m=String(styleText||'').match(/約?\s*([0-9０-９]+(?:[.．][0-9０-９]+)?(?:\s*[〜~～\-－]\s*[0-9０-９]+(?:[.．][0-9０-９]+)?)?)\s*頭身/);
+  if(!m) return '';
+  return m[1].replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[．]/g,'.').replace(/[〜~～－]/g,'-').replace(/\s+/g,'');
+}
+function chibiProportionRule(style,styleText,forRedraw){
+  if(style!=='chibiPop'&&style!=='chibiSoft') return '';
+  const ratio=styleHeadRatio(styleText);
+  const ratioText=ratio?'about '+ratio+' heads tall (head-to-body ratio '+ratio+')':'the head-to-body ratio written in STYLE RULES';
+  return 'CHIBI PROPORTIONS (mandatory): Draw both characters as chibi figures '+ratioText+'. Make the heads large and the bodies and limbs short and rounded, exactly as described in STYLE RULES. Follow every detail of STYLE RULES for proportions, line art, coloring and eyes.'
+    +(forRedraw?' Do NOT keep the original body proportions from the first image; shrink them to the chibi ratio. Poses, framing and composition may change as needed to fit the chibi body shape.':'');
+}
 const NO_PHOTO_RULE='IMPORTANT: The output must be a 2D anime illustration, never a photograph and never a photorealistic or 3D render. If the request mentions photography, cameras, lenses, film, realistic skin or similar terms in any language, treat them only as hints for composition, pose, lighting, outfit and background, and draw everything in the selected 2D illustration style.';
 const NO_PHOTO_FINAL='FINAL REMINDER: Draw this as a 2D anime illustration in the style described above. Not a photo.';
 function buildImagePrompt(userPrompt,styleSettings,style){
   const styleText=style==='normal'?styleSettings.normal:style==='chibiPop'?styleSettings.chibiPop:styleSettings.chibiSoft;
   return [
     'Create a polished 2D anime illustration based on the user request below.',
-    'Use the attached reference images to preserve the two characters identities, facial features, hair, eye colors, body proportions, and visual consistency. The full-body and character sheets are identity references; the selected chibi sheet is a style reference.',
+    (style==='chibiPop'||style==='chibiSoft')
+      ?'Use the attached reference images to preserve the two characters identities, facial features, hair, eye colors and outfits. The full-body and character sheets are identity references only; body proportions must follow CHIBI PROPORTIONS below. The selected chibi sheet is the style reference.'
+      :'Use the attached reference images to preserve the two characters identities, facial features, hair, eye colors, body proportions, and visual consistency. The full-body and character sheets are identity references.',
     'Character identity: Piko has pale silver-white hair and reddish red eyes, slim build, not muscular. Mii has light blonde long wavy hair, purple eyes, and a ribbon. They are adults. Their height difference is 17 cm (Piko 172 cm, Mii 155 cm).',
     NO_PHOTO_RULE,
     'STYLE RULES:\n'+styleText,
+    chibiProportionRule(style,styleText,false),
     'USER SCENE REQUEST:\n'+userPrompt,
     NO_PHOTO_FINAL
-  ].join('\n\n');
+  ].filter(Boolean).join('\n\n');
 }
 function buildEditPrompt(instruction,styleSettings,style,hasRefs,restyle){
   const styleText=style==='normal'?styleSettings.normal:style==='chibiPop'?styleSettings.chibiPop:styleSettings.chibiSoft;
@@ -2000,12 +2017,13 @@ function buildEditPrompt(instruction,styleSettings,style,hasRefs,restyle){
   return [
     'Edit the FIRST attached image. It is the illustration to revise.',
     restyle
-      ?'Redraw the first image in the NEW art style described in STYLE RULES. Keep the same scene, characters, poses, expressions, outfits, props and background, but change the body proportions, line art and coloring to match the new style.'+(instruction?' Also apply the requested change below.':'')
+      ?'Redraw the first image in the NEW art style described in STYLE RULES. Keep the same scene, characters, expressions, outfits, props and background, but change the body proportions, line art and coloring to match the new style.'+(instruction?' Also apply the requested change below.':'')
       :'Apply ONLY the requested change below. Keep everything else the same as the first image: composition, framing, poses, characters, outfits, background, lighting, colors and art style.',
     hasRefs?'The other attached images are character references only. Use them to keep the two characters faces, hair, eye colors and outfits consistent'+(isChibi&&restyle?' (the chibi sheet shows the target style)':'')+'. Do not copy their composition, poses or backgrounds.':'',
     NO_PHOTO_RULE,
     'Character identity: Piko has pale silver-white hair and reddish red eyes, slim build, not muscular. Mii has light blonde long wavy hair, purple eyes, and a ribbon. They are adults. Their height difference is 17 cm (Piko 172 cm, Mii 155 cm).',
     'STYLE RULES:\n'+styleText,
+    restyle?chibiProportionRule(style,styleText,true):'',
     instruction?'REQUESTED CHANGE:\n'+instruction:'',
     NO_PHOTO_FINAL
   ].filter(Boolean).join('\n\n');
