@@ -1869,7 +1869,10 @@ $('btnGenerateImage').addEventListener('click',async()=>{
     };
     const refs=await collectImageReferences(style);
     const fullPrompt=buildImagePrompt(prompt,styleSettings,style);
-    const model=$('imageModel').value||IMAGE_MODEL_DEFAULT;
+    // 選択欄の値を文字列として確定し、空値や未取得時は既定モデルを使う
+    const selectedModel=$('imageModel') ? $('imageModel').value : '';
+    const model=String(selectedModel||IMAGE_MODEL_DEFAULT).trim();
+    if(!model) throw new Error('画像生成モデルを取得できませんでした。モデルを選び直してね。');
     const size=$('imageSize').value;
     const quality=$('imageQuality').value;
     $('imageGenerateStatus').textContent=refs.length
@@ -1888,6 +1891,9 @@ $('btnGenerateImage').addEventListener('click',async()=>{
         const ext=mime.includes('jpeg')||mime.includes('jpg')?'jpg':mime.includes('webp')?'webp':'png';
         form.append('image[]',r.blob,r.id+'_'+i+'.'+ext);
       });
+      // iOS Safariを含む環境でモデル項目が欠落しないよう、添付後に明示設定して検証
+      form.set('model',model);
+      if(form.get('model')!==model) throw new Error('画像生成モデルを送信データに設定できませんでした。');
       res=await fetch('https://api.openai.com/v1/images/edits',{
         method:'POST',headers:{'Authorization':'Bearer '+apiKey},body:form
       });
