@@ -539,6 +539,7 @@ header .title .model{font-size:11px;color:var(--sub)}
       <label>👥 登場するキャラ</label>
       <div class="cast-list" id="castList"></div>
       <div class="hint">チェックしたキャラだけを描くよ。友達のキャラは🖼️画像ライブラリで登録できるよ。選んだ組み合わせは次回も覚えておくね。</div>
+      <label class="em-toggle" style="margin:8px 0 0"><input type="checkbox" id="imagePairForSingle"><span style="font-size:12px">みい・ぴこが1人だけの時も「2人の全身・顔アップ」を送る<br><small style="color:var(--sub)">オフだと、その人のキャラ資料1枚だけを送るから安くなるよ。見た目がぶれる時はオンにしてね。</small></span></label>
     </div>
     <div class="field">
       <label>📎 今回だけの資料（3枚まで）</label>
@@ -582,7 +583,7 @@ header .title .model{font-size:11px;color:var(--sub)}
       </div>
     </div>
     <label class="em-toggle" style="margin-top:2px"><input type="checkbox" id="imageStripReal"><span>🚫 実写っぽい言葉を外してから送る<br><small style="color:var(--sub)">「photorealistic」「RAW photo」「実写」「一眼レフ」など、英語・日本語ほかの写真っぽい言葉を自動で外すよ。外した言葉は生成の時に表示するね。</small></span></label>
-    <div class="image-note">登録済みの参考画像（全身・顔・キャラクター資料・選択したスタイル資料）を自動で添付します。OpenAIの画像生成APIを利用するため、通常のチャットとは別にAPI利用料金が発生します。参考画像は生成リクエスト時にOpenAIへ送信されます。</div>
+    <div class="image-note"><b id="refSendList">送る参考画像：確認中…</b><br>選んだキャラに合わせて参考画像を自動で添付します。OpenAIの画像生成APIを利用するため、通常のチャットとは別にAPI利用料金が発生します。参考画像は生成リクエスト時にOpenAIへ送信されます。</div>
     <div id="imageCostEstimate" style="background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:12px;margin:10px 0 12px">
       <div style="font-size:12px;font-weight:700;color:var(--accent-dark);margin-bottom:5px">💰 生成料金の目安</div>
       <div id="imageCostMain" style="font-size:19px;font-weight:800;line-height:1.4">計算中…</div>
@@ -794,6 +795,7 @@ function migrate(s){
   if(typeof s.imageStripReal!=='boolean') s.imageStripReal=true;
   if(!s.imageCast||typeof s.imageCast!=='object') s.imageCast={mii:true,piko:true,guests:[]};
   if(!Array.isArray(s.imageCast.guests)) s.imageCast.guests=[];
+  if(typeof s.imagePairForSingle!=='boolean') s.imagePairForSingle=false;
   if(typeof s.userName!=='string'||!s.userName.trim()) s.userName='みい';
   if(typeof s.aiName!=='string'||!s.aiName.trim()) s.aiName='ぴこ';
   if(typeof s.appName!=='string'||!s.appName.trim()) s.appName='ぴこチャット';
@@ -1930,6 +1932,7 @@ function setEditBaseFromRecord(r){
 }
 async function enterEditMode(imageId){
   clearExtras(); renderCastList();
+  $('imagePairForSingle').checked=store.imagePairForSingle===true;
   $('imageStripReal').checked=store.imageStripReal!==false;
   $('imageRealNote').style.display='none';
   const r=await imageDbGet('generated',imageId);
@@ -1969,6 +1972,7 @@ function renderExtras(){
 }
 function openImageGenerate(){
   clearEditBase(); setEditModeUi(); clearExtras(); renderCastList();
+  $('imagePairForSingle').checked=store.imagePairForSingle===true;
   $('imageStripReal').checked=store.imageStripReal!==false;
   $('imageRealNote').style.display='none';
   $('imageGeneratePanel').classList.add('open');
@@ -2042,19 +2046,24 @@ async function collectAllRefs(style,includeMain){
   if(cast.piko) names.push('Piko');
   const pairWho=cast.mii&&cast.piko?'Mii and Piko':cast.mii?'Mii only (Piko is also in this image but do NOT draw Piko)':cast.piko?'Piko only (Mii is also in this image but do NOT draw Mii)':'';
   if(includeMain&&pairWho){
-    const main=[['fullbody','full-body reference of Mii and Piko together. Identity reference; draw '+pairWho+'.'],
-                ['face','face close-up of Mii and Piko. Identity reference; draw '+pairWho+'.']];
-    if(cast.piko) main.push(['pikoSheet','Piko character sheet. Identity reference for Piko.']);
-    if(cast.mii) main.push(['miiSheet','Mii character sheet. Identity reference for Mii.']);
-    for(const [id,label] of main){
+    const both=cast.mii&&cast.piko;
+    const usePair=both||store.imagePairForSingle===true;
+    const main=[];
+    if(usePair){
+      main.push(['fullbody','full-body reference of Mii and Piko together. Identity reference; draw '+pairWho+'.','2人の全身']);
+      main.push(['face','face close-up of Mii and Piko. Identity reference; draw '+pairWho+'.','2人の顔アップ']);
+    }
+    if(cast.piko) main.push(['pikoSheet','Piko character sheet. Identity reference for Piko.','ぴこのキャラ資料']);
+    if(cast.mii) main.push(['miiSheet','Mii character sheet. Identity reference for Mii.','みいのキャラ資料']);
+    for(const [id,label,jp] of main){
       const rec=await imageDbGet('images',id);
-      if(rec&&rec.blob) refs.push({id,blob:rec.blob,name:rec.name||IMAGE_REF_LABELS[id],label});
+      if(rec&&rec.blob) refs.push({id,blob:rec.blob,name:rec.name||IMAGE_REF_LABELS[id],label,jp});
     }
   }
   if(includeMain&&(style==='chibiPop'||style==='chibiSoft')){
     const sid=style==='chibiPop'?'chibi':'chibiSoft';
     const rec=await imageDbGet('images',sid);
-    if(rec&&rec.blob) refs.push({id:sid,blob:rec.blob,name:rec.name||IMAGE_REF_LABELS[sid],label:'chibi STYLE reference only (proportions, line art, coloring). Do not copy the characters or composition from it.'});
+    if(rec&&rec.blob) refs.push({id:sid,jp:'ちびキャラ資料',blob:rec.blob,name:rec.name||IMAGE_REF_LABELS[sid],label:'chibi STYLE reference only (proportions, line art, coloring). Do not copy the characters or composition from it.'});
   }
   const guests=(await loadGuests()).filter(g=>cast.guests.includes(g.id));
   const guestRefs=[];
@@ -2062,7 +2071,7 @@ async function collectAllRefs(style,includeMain){
     const nm=(g.name||'Friend').trim();
     names.push(nm);
     (g.images||[]).filter(x=>x&&x.blob).forEach((im,i)=>{
-      guestRefs.push({id:'guest',blob:im.blob,name:im.name||nm,guestId:g.id,order:i,
+      guestRefs.push({id:'guest',jp:nm,blob:im.blob,name:im.name||nm,guestId:g.id,order:i,
         label:'reference of the character "'+nm+'". Identity reference only (face, hair, eye color, outfit). Draw '+nm+' in the SAME art style as the rest of the picture (STYLE RULES), NOT in the art style of this image.'});
     });
   });
@@ -2074,7 +2083,7 @@ async function collectAllRefs(style,includeMain){
       pose:'POSE reference. Use only the pose and gesture. Do not copy the person, face, body or clothes shown in it.',
       other:'additional reference material.'
     }[x.kind]||'additional reference material.';
-    return {id:'extra',blob:x.blob,name:x.name,label:kindRule+(x.memo?' Note from the user: '+x.memo:'')+' Even if it is a photo, draw everything as a 2D illustration.'};
+    return {id:'extra',jp:'資料（'+(EXTRA_KINDS[x.kind]||'その他')+'）',blob:x.blob,name:x.name,label:kindRule+(x.memo?' Note from the user: '+x.memo:'')+' Even if it is a photo, draw everything as a 2D illustration.'};
   });
   /* 枚数の上限を超えそうなら、友達の画像を1人1枚に減らす */
   let gList=guestRefs;
@@ -2242,13 +2251,16 @@ function imageMonthSummary(){
   const now=new Date();
   const list=(store.imageUsage||[]).filter(u=>{ const d=new Date(u.ts); return d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth(); });
   const usd=list.reduce((a,u)=>a+(Number(u.usd)||0),0);
-  return {count:list.length,usd};
+  const blocked=list.filter(u=>u.blocked);
+  const blockedUsd=blocked.reduce((a,u)=>a+(Number(u.usd)||0),0);
+  return {count:list.length-blocked.length,usd,blockedCount:blocked.length,blockedUsd};
 }
 function renderImageMonthSummary(){
   const el=$('genMonthSummary'); if(!el) return;
   const m=imageMonthSummary();
-  el.textContent=m.count
+  el.textContent=(m.count||m.blockedCount)
     ? '今月の画像生成：'+m.count+'枚・合計 '+imageUsdText(m.usd)
+      +(m.blockedCount?'（うちセーフティで止まった分：'+m.blockedCount+'回・推定'+imageUsdText(m.blockedUsd)+'）':'')
     : '今月の画像生成：まだ0枚だよ';
 }
 async function updateImageCostEstimate(){
@@ -2258,10 +2270,15 @@ async function updateImageCostEstimate(){
   const size=$('imageSize').value;
   const quality=$('imageQuality').value;
   const qualityLabel=IMAGE_QUALITY_LABELS[quality]||quality;
-  const log=store.imageUsage||[];
+  const log=(store.imageUsage||[]).filter(u=>!u.blocked);
   const same=[...log].reverse().find(u=>u.model===model&&u.size===size&&u.quality===quality);
   const m=imageMonthSummary();
   const monthText=m.count?' 今月はここまで'+m.count+'枚・合計 '+imageUsdText(m.usd)+'。':'';
+  try{
+    const rc=await collectAllRefs($('imageStyle').value,!(editBase&&!$('editUseRefs').checked));
+    const names=(editBase?['直すイラスト']:[]).concat(rc.refs.map(r=>r.jp||'参考画像'));
+    $('refSendList').textContent=names.length?'送る参考画像：'+names.join('・')+' ＝ '+names.length+'枚':'送る参考画像：なし';
+  }catch(e){ $('refSendList').textContent=''; }
   if(editBase){
     const lastEdit=[...log].reverse().find(u=>u.edit&&u.model===model&&u.quality===quality);
     if(lastEdit){
@@ -2376,7 +2393,42 @@ $('btnGenerateImage').addEventListener('click',async()=>{
     }
     const data=await res.json().catch(()=>({}));
     if(!res.ok){
-      const message=data?.error?.message||('HTTP '+res.status);
+      const err=data&&data.error||{};
+      const message=err.message||('HTTP '+res.status);
+      const isSafety=err.code==='moderation_blocked'||/safety system|moderation/i.test(String(err.message||''))||/moderation/i.test(String(err.type||''));
+      if(isSafety){
+        const md=err.moderation_details||data.moderation_details||{};
+        const stage=String(md.moderation_stage||'').toLowerCase();
+        let cats=Array.isArray(md.categories)?md.categories.slice():[];
+        const mm=String(message).match(/safety_violations=\[([^\]]*)\]/);
+        if(!cats.length&&mm) cats=mm[1].split(',').map(x=>x.trim()).filter(Boolean);
+        const CAT_JP={sexual:'性的な内容',violence:'暴力的な内容',harassment:'嫌がらせ',hate:'差別的な内容','self-harm':'自傷',self_harm:'自傷',minors:'未成年に関わる内容',illicit:'違法な内容',public_figure:'実在の人物',copyright:'著作権'};
+        const catText=cats.length?cats.map(c=>CAT_JP[c]||c).join('・')+'の可能性':'内容の判定';
+        /* 料金：使用量があれば実額、入力段階なら0、それ以外は推定（多めに） */
+        let usd=0, estimated=false, costText='';
+        const exact=calcImageUsage(model,data.usage);
+        if(exact){ usd=exact.usd; costText='この時の料金：'+imageUsdText(usd)+'（使用量から計算）'; }
+        else if(stage==='input'){ costText='入力の段階で止まったので、料金はかかっていないはずだよ'; }
+        else{
+          const last=[...(store.imageUsage||[])].reverse().find(u=>!u.blocked&&u.model===model&&u.size===size&&u.quality===quality);
+          usd=last?last.usd:(IMAGE_SAMPLE_OUTPUT_TOKENS[quality]||IMAGE_SAMPLE_OUTPUT_TOKENS.high)*imageRateOf(model).imageOutput/1e6;
+          estimated=true;
+          costText=(stage==='output'?'描いたあとの段階で止まったので、':'止まった段階がわからないので、')+'料金がかかった可能性があるよ（推定'+imageUsdText(usd)+'として記録）';
+        }
+        store.imageUsage=store.imageUsage||[];
+        store.imageUsage.push({ts:Date.now(),id:null,model,size,quality,edit:!!editing,blocked:true,stage:stage||'unknown',categories:cats,estimated,
+          textIn:exact?exact.textIn:0,imageIn:exact?exact.imageIn:0,out:exact?exact.out:0,usd});
+        if(usd>0){
+          store.usage=store.usage||{inTok:0,outTok:0,usd:0}; store.usage.usd+=usd;
+          store.usageByProv=store.usageByProv||{};
+          const pu=store.usageByProv.openai=store.usageByProv.openai||{inTok:0,outTok:0,usd:0}; pu.usd+=usd;
+          if(exact){ store.usage.inTok+=exact.textIn+exact.imageIn; store.usage.outTok+=exact.out; pu.inTok+=exact.textIn+exact.imageIn; pu.outTok+=exact.out; }
+        }
+        save();
+        const e2=new Error('🛡️ セーフティで止まったよ（理由：'+catText+'）。'+costText+'。服装や言葉を見直してもう一度試してみてね。');
+        e2.safety=true;
+        throw e2;
+      }
       throw new Error(message);
     }
     const encoded=data?.data?.[0]?.b64_json;
@@ -2425,7 +2477,8 @@ $('btnGenerateImage').addEventListener('click',async()=>{
   }catch(err){
     let msg=err.message||'不明なエラー';
     if(/Failed to fetch|NetworkError/i.test(msg)) msg='APIに接続できませんでした。ブラウザの通信制限（CORS）またはネットワークを確認してね。';
-    $('imageGenerateStatus').textContent='生成できませんでした：'+msg+(sendInfo?'（送信内容：'+sendInfo+'）':'');
+    $('imageGenerateStatus').textContent=(err&&err.safety?msg:'生成できませんでした：'+msg)+(sendInfo?'（送信内容：'+sendInfo+'）':'');
+    if(err&&err.safety) updateImageCostEstimate();
     toast('画像生成に失敗しました');
   }finally{
     btn.disabled=false; btn.classList.remove('image-generating');
@@ -2603,6 +2656,7 @@ $('btnGenEdit').addEventListener('click',async()=>{
   await enterEditMode(id);
 });
 $('imageStyle').addEventListener('change',()=>{ if(editBase) $('editRestyle').checked=true; });
+$('imagePairForSingle').addEventListener('change',()=>{ store.imagePairForSingle=$('imagePairForSingle').checked; save(); updateImageCostEstimate(); });
 $('imageStripReal').addEventListener('change',()=>{ store.imageStripReal=$('imageStripReal').checked; save(); });
 $('btnEditGenerated').addEventListener('click',()=>{ if(latestGeneratedImageId) enterEditMode(latestGeneratedImageId); });
 $('btnExitEditMode').addEventListener('click',()=>{
