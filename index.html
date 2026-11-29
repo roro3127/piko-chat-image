@@ -532,7 +532,10 @@ header .title .model{font-size:11px;color:var(--sub)}
       <button class="btn gray" type="button" id="btnExitEditMode" style="margin:0">修正をやめて新しく作る</button>
     </div>
     <div class="field">
-      <label id="imagePromptLabel">📝 描きたい内容</label>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+        <label id="imagePromptLabel" style="flex:1;margin:0">📝 描きたい内容</label>
+        <button type="button" id="btnClearImageForm" style="flex:none;font-size:12px;font-weight:700;color:var(--accent-dark);border:1.5px solid var(--line);background:var(--panel);border-radius:10px;padding:6px 10px">🧹 クリア</button>
+      </div>
       <textarea id="imagePrompt" class="image-prompt" placeholder="例：みいとぴこがクリスマスの街を歩いている。二人とも笑顔で、夜のイルミネーションがきらきらしている。"></textarea>
     </div>
     <div class="field">
@@ -2656,6 +2659,20 @@ $('btnGenEdit').addEventListener('click',async()=>{
   await enterEditMode(id);
 });
 $('imageStyle').addEventListener('change',()=>{ if(editBase) $('editRestyle').checked=true; });
+$('btnClearImageForm').addEventListener('click',async()=>{
+  const hasText=$('imagePrompt').value.trim().length>0;
+  const hasExtras=extraRefs.length>0;
+  if(!hasText&&!hasExtras){ $('imagePrompt').focus(); return; }
+  const what=[hasText?(editBase?'直したいところ':'描きたい内容'):'',hasExtras?'今回だけの資料':''].filter(Boolean).join('と');
+  if(!await confirmDlg(what+'をクリアする？\n（キャラ・スタイル・サイズなどの設定はそのまま残るよ）','クリア')) return;
+  $('imagePrompt').value='';
+  clearExtras();
+  $('imageRealNote').style.display='none';
+  $('imageGenerateStatus').textContent='';
+  updateImageCostEstimate();
+  $('imagePrompt').focus();
+  toast('クリアしました');
+});
 $('imagePairForSingle').addEventListener('change',()=>{ store.imagePairForSingle=$('imagePairForSingle').checked; save(); updateImageCostEstimate(); });
 $('imageStripReal').addEventListener('change',()=>{ store.imageStripReal=$('imageStripReal').checked; save(); });
 $('btnEditGenerated').addEventListener('click',()=>{ if(latestGeneratedImageId) enterEditMode(latestGeneratedImageId); });
