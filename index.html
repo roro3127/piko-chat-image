@@ -187,6 +187,16 @@ header .title .model{font-size:11px;color:var(--sub)}
   *{transition:none!important;animation:none!important}
 }
 
+/* ---------- 画像生成 ---------- */
+.image-result{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain;border-radius:12px;margin-top:8px;background:var(--bg)}
+.image-prompt{width:100%;min-height:150px;border:1.5px solid var(--line);border-radius:12px;padding:11px;background:var(--panel);font-size:15px;line-height:1.7;resize:vertical}
+.image-options{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.image-options .field{margin-bottom:12px}
+.image-note{font-size:11px;color:var(--sub);line-height:1.65;margin:8px 0 14px}
+#imageGenerateStatus{font-size:12px;color:var(--accent-dark);line-height:1.6;min-height:20px;margin:8px 0}
+.image-preview-large{width:100%;max-height:55vh;object-fit:contain;border-radius:14px;background:var(--bg);display:none;margin:10px 0}
+.image-generating{opacity:.65;pointer-events:none}
+
 /* ---------- 画像ライブラリ ---------- */
 .ref-section-title{font-size:14px;color:var(--accent-dark);margin:18px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line)}
 .ref-intro{font-size:12px;color:var(--sub);line-height:1.7;margin-bottom:14px}
@@ -217,6 +227,7 @@ header .title .model{font-size:11px;color:var(--sub)}
   <button class="iconbtn" id="btnCost" title="使用量">💰</button>
   <button class="iconbtn" id="btnEdit" title="メッセージ編集">✂️</button>
   <button class="iconbtn" id="btnImageLibrary" title="画像ライブラリ">🖼️</button>
+  <button class="iconbtn" id="btnImageGenerate" title="イラストを生成">🎨</button>
   <button class="iconbtn" id="btnSettings" title="設定">⚙️</button>
 </header>
 
@@ -441,6 +452,61 @@ header .title .model{font-size:11px;color:var(--sub)}
     </div>
     <button class="btn" id="btnSaveImageLibrary" type="button">スタイル設定を保存</button>
     <div class="ref-status" id="imageLibraryStatus">画像とスタイル設定はチャット履歴とは別に保存されます。</div>
+  </div>
+</div>
+
+
+
+<!-- 画像生成 -->
+<div class="panel" id="imageGeneratePanel">
+  <div class="phead">
+    <button class="iconbtn" data-close="imageGeneratePanel">←</button>
+    <h2>イラストを生成</h2>
+  </div>
+  <div class="pbody" id="imageGenerateBody">
+    <div class="field">
+      <label>📝 描きたい内容</label>
+      <textarea id="imagePrompt" class="image-prompt" placeholder="例：みいとぴこがクリスマスの街を歩いている。二人とも笑顔で、夜のイルミネーションがきらきらしている。"></textarea>
+    </div>
+    <div class="image-options">
+      <div class="field">
+        <label>🎨 イラストスタイル</label>
+        <select id="imageStyle">
+          <option value="normal">通常アニメ調</option>
+          <option value="chibiPop">ちびキャラ① ポップ</option>
+          <option value="chibiSoft">ちびキャラ② ふんわり</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>🖼️ 画像サイズ</label>
+        <select id="imageSize">
+          <option value="1024x1024">正方形</option>
+          <option value="1024x1536" selected>縦長</option>
+          <option value="1536x1024">横長</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>✨ 画質</label>
+        <select id="imageQuality">
+          <option value="medium">標準</option>
+          <option value="high" selected>高画質</option>
+          <option value="low">速度優先</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>🤖 画像生成モデル</label>
+        <select id="imageModel">
+          <option value="gpt-image-2.6-flare" selected>GPT Image 2.6 Flare</option>
+          <option value="gpt-image-2.6-sunburst">GPT Image 2.6 Sunburst</option>
+          <option value="gpt-image-2.5-flare">GPT Image 2.5 Flare</option>
+        </select>
+      </div>
+    </div>
+    <div class="image-note">登録済みの参考画像（全身・顔・キャラクター資料・選択したスタイル資料）を自動で添付します。OpenAIの画像生成APIを利用するため、通常のチャットとは別にAPI利用料金が発生します。参考画像は生成リクエスト時にOpenAIへ送信されます。</div>
+    <button class="btn" id="btnGenerateImage" type="button">🎨 イラストを生成する</button>
+    <div id="imageGenerateStatus" aria-live="polite"></div>
+    <img id="imagePreviewLarge" class="image-preview-large" alt="生成したイラスト">
+    <button class="btn ghost" id="btnAddGeneratedToChat" type="button" style="display:none">この画像をチャットに追加</button>
   </div>
 </div>
 
@@ -829,6 +895,15 @@ function renderChat(){
     div.innerHTML='<div class="bubble"><div class="name"></div><span class="txt"></span>'+timeHtml+(hasModel?'<div class="usedModel"></div>':'')+'<button class="del" data-i="'+i+'">✕</button></div>';
     div.querySelector('.name').textContent=name;
     div.querySelector('.txt').textContent=m.content;
+    if(m.imageId){
+      imageDbGet('generated',m.imageId).then(record=>{
+        if(!record||!record.blob||!div.isConnected) return;
+        const img=document.createElement('img');
+        img.className='image-result'; img.alt='生成したイラスト';
+        img.src=URL.createObjectURL(record.blob);
+        div.querySelector('.bubble').appendChild(img);
+      }).catch(()=>{});
+    }
     if(hasModel) div.querySelector('.usedModel').textContent='使用モデル: '+String(m.usedModel);
     chatArea.appendChild(div);
   });
@@ -1478,7 +1553,8 @@ $('importFile').addEventListener('change',async e=>{
             role: m.role,
             content: typeof m.content==='string' ? m.content : String(m.content??''),
             ts: Number(m.ts)||undefined,
-            usedModel: typeof m.usedModel==='string' ? m.usedModel : undefined
+            usedModel: typeof m.usedModel==='string' ? m.usedModel : undefined,
+             imageId: typeof m.imageId==='string' ? m.imageId : undefined
           }))
       }));
     data.threads=clean;
@@ -1530,7 +1606,7 @@ $('btnWipe').addEventListener('click',async()=>{
 
 /* ================= 画像ライブラリ（既存チャットデータとは別管理） ================= */
 const IMAGE_DB_NAME='pikoChat_imageLibrary_v1';
-const IMAGE_DB_VERSION=1;
+const IMAGE_DB_VERSION=2;
 const IMAGE_REF_LABELS={
   fullbody:'2人の全身・基本資料',
   face:'2人の顔アップ',
@@ -1568,6 +1644,7 @@ function openImageDB(){
       const db=req.result;
       if(!db.objectStoreNames.contains('images')) db.createObjectStore('images',{keyPath:'id'});
       if(!db.objectStoreNames.contains('settings')) db.createObjectStore('settings',{keyPath:'id'});
+      if(!db.objectStoreNames.contains('generated')) db.createObjectStore('generated',{keyPath:'id'});
     };
     req.onsuccess=()=>resolve(req.result);
     req.onerror=()=>reject(req.error||new Error('画像保存領域を開けませんでした'));
@@ -1640,6 +1717,7 @@ async function openImageLibrary(){
   }catch(err){ $('imageLibraryStatus').textContent='読み込みエラー：'+err.message; toast('画像ライブラリを開けませんでした'); }
 }
 $('btnImageLibrary').addEventListener('click',openImageLibrary);
+$('btnImageGenerate').addEventListener('click',openImageGenerate);
 document.querySelectorAll('[data-ref-upload]').forEach(btn=>{
   btn.addEventListener('click',()=>$('refFile-'+btn.dataset.refUpload).click());
 });
@@ -1681,6 +1759,136 @@ $('btnSaveImageLibrary').addEventListener('click',async()=>{
     toast('スタイル設定を保存しました');
   }catch(err){ $('imageLibraryStatus').textContent='保存エラー：'+err.message; toast('保存できませんでした'); }
   finally{ btn.disabled=false; }
+});
+
+
+/* ================= 画像生成 ================= */
+let latestGeneratedImageId=null;
+let latestGeneratedObjectUrl=null;
+const IMAGE_MODEL_DEFAULT='gpt-image-2.6-flare';
+function openImageGenerate(){
+  $('imageGeneratePanel').classList.add('open');
+  $('imagePreviewLarge').style.display='none';
+  $('btnAddGeneratedToChat').style.display='none';
+  $('imageGenerateStatus').textContent='';
+  $('imagePrompt').focus();
+  imageDbGet('settings','styles').then(s=>{
+    if(s && ['normal','chibiPop','chibiSoft'].includes(s.selected)) $('imageStyle').value=s.selected;
+  }).catch(()=>{});
+}
+function base64ToBlob(base64,mime){
+  const binary=atob(base64);
+  const bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++) bytes[i]=binary.charCodeAt(i);
+  return new Blob([bytes],{type:mime||'image/png'});
+}
+async function collectImageReferences(style){
+  const ids=['fullbody','face','pikoSheet','miiSheet'];
+  if(style==='chibiPop') ids.push('chibi');
+  if(style==='chibiSoft') ids.push('chibiSoft');
+  const refs=[];
+  for(const id of ids){
+    const rec=await imageDbGet('images',id);
+    if(rec&&rec.blob) refs.push({id,blob:rec.blob,name:rec.name||IMAGE_REF_LABELS[id]});
+  }
+  return refs;
+}
+function buildImagePrompt(userPrompt,styleSettings,style){
+  const styleText=style==='normal'?styleSettings.normal:style==='chibiPop'?styleSettings.chibiPop:styleSettings.chibiSoft;
+  return [
+    'Create a polished 2D anime illustration based on the user request below.',
+    'Use the attached reference images to preserve the two characters identities, facial features, hair, eye colors, body proportions, and visual consistency. The full-body and character sheets are identity references; the selected chibi sheet is a style reference.',
+    'Character identity: Piko has pale silver-white hair and reddish red eyes, slim build, not muscular. Mii has light blonde long wavy hair, purple eyes, and a ribbon. They are adults. Their height difference is 17 cm (Piko 172 cm, Mii 155 cm).',
+    'Do not turn the illustration photorealistic. Keep it clearly 2D anime artwork.',
+    'STYLE RULES:\n'+styleText,
+    'USER SCENE REQUEST:\n'+userPrompt
+  ].join('\n\n');
+}
+$('btnGenerateImage').addEventListener('click',async()=>{
+  const prompt=$('imagePrompt').value.trim();
+  if(!prompt){ toast('描きたい内容を入力してね'); $('imagePrompt').focus(); return; }
+  const apiKey=keyOf('openai');
+  if(!apiKey){ toast('設定からOpenAIのAPIキーを登録してね'); openSettings(); return; }
+  const btn=$('btnGenerateImage');
+  btn.disabled=true; btn.classList.add('image-generating');
+  $('imageGenerateStatus').textContent='参考画像を準備しています…';
+  $('imagePreviewLarge').style.display='none';
+  $('btnAddGeneratedToChat').style.display='none';
+  try{
+    const style=$('imageStyle').value;
+    const settings=await imageDbGet('settings','styles')||{};
+    const styleSettings={
+      normal:typeof settings.normal==='string'?settings.normal:DEFAULT_NORMAL_STYLE,
+      chibiPop:typeof settings.chibiPop==='string'?settings.chibiPop:DEFAULT_CHIBI_POP_STYLE,
+      chibiSoft:typeof settings.chibiSoft==='string'?settings.chibiSoft:DEFAULT_CHIBI_SOFT_STYLE
+    };
+    const refs=await collectImageReferences(style);
+    const fullPrompt=buildImagePrompt(prompt,styleSettings,style);
+    const model=$('imageModel').value||IMAGE_MODEL_DEFAULT;
+    const size=$('imageSize').value;
+    const quality=$('imageQuality').value;
+    $('imageGenerateStatus').textContent=refs.length
+      ? '参考画像'+refs.length+'枚を添付して生成しています。少し時間がかかるよ…'
+      : '参考画像なしで生成しています。少し時間がかかるよ…';
+    let res;
+    if(refs.length){
+      const form=new FormData();
+      form.append('model',model);
+      form.append('prompt',fullPrompt);
+      form.append('size',size);
+      form.append('quality',quality);
+      form.append('n','1');
+      refs.forEach((r,i)=>{
+        const mime=r.blob.type||'image/png';
+        const ext=mime.includes('jpeg')||mime.includes('jpg')?'jpg':mime.includes('webp')?'webp':'png';
+        form.append('image[]',r.blob,r.id+'_'+i+'.'+ext);
+      });
+      res=await fetch('https://api.openai.com/v1/images/edits',{
+        method:'POST',headers:{'Authorization':'Bearer '+apiKey},body:form
+      });
+    }else{
+      res=await fetch('https://api.openai.com/v1/images/generations',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','Authorization':'Bearer '+apiKey},
+        body:JSON.stringify({model,prompt:fullPrompt,size,quality,n:1})
+      });
+    }
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok){
+      const message=data?.error?.message||('HTTP '+res.status);
+      throw new Error(message);
+    }
+    const encoded=data?.data?.[0]?.b64_json;
+    if(!encoded) throw new Error('画像データが返ってきませんでした');
+    const blob=base64ToBlob(encoded,'image/png');
+    const id='gen_'+uid();
+    await imageDbPut('generated',{id,blob,type:'image/png',prompt,model,created:Date.now()});
+    latestGeneratedImageId=id;
+    if(latestGeneratedObjectUrl) URL.revokeObjectURL(latestGeneratedObjectUrl);
+    latestGeneratedObjectUrl=URL.createObjectURL(blob);
+    $('imagePreviewLarge').src=latestGeneratedObjectUrl;
+    $('imagePreviewLarge').style.display='block';
+    $('btnAddGeneratedToChat').style.display='block';
+    $('imageGenerateStatus').textContent='できたよ！画像はこのブラウザの画像保存領域に保存したよ。';
+    toast('イラストを生成しました');
+  }catch(err){
+    let msg=err.message||'不明なエラー';
+    if(/Failed to fetch|NetworkError/i.test(msg)) msg='APIに接続できませんでした。ブラウザの通信制限（CORS）またはネットワークを確認してね。';
+    $('imageGenerateStatus').textContent='生成できませんでした：'+msg;
+    toast('画像生成に失敗しました');
+  }finally{
+    btn.disabled=false; btn.classList.remove('image-generating');
+  }
+});
+$('btnAddGeneratedToChat').addEventListener('click',async()=>{
+  if(!latestGeneratedImageId) return;
+  const t=ensureThread(characterForThread(currentThread()).id);
+  const rec=await imageDbGet('generated',latestGeneratedImageId);
+  if(!rec){ toast('生成画像が見つかりません'); return; }
+  t.messages.push({role:'assistant',content:'🎨 イラストを生成しました',imageId:latestGeneratedImageId,ts:Date.now(),usedModel:'OpenAI / '+rec.model});
+  t.updated=Date.now(); save(); renderHeader(); renderChat();
+  $('imageGeneratePanel').classList.remove('open');
+  toast('画像をチャットに追加しました');
 });
 
 /* ================= 起動 ================= */
