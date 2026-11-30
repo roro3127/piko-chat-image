@@ -427,7 +427,7 @@ header .title .model{font-size:11px;color:var(--sub)}
       <div id="creditRows" style="margin-top:6px"></div>
       <label style="font-weight:400;font-size:12px;margin-top:10px">為替レート（円/ドル）</label>
       <input type="number" id="setFx" step="1" min="1" value="150">
-      <div class="hint">残高を入力すると、そこから使用分を引いた「残りの目安」が💰パネルに表示されます。金額はあくまで概算です。</div>
+      <div class="hint">残高を入力すると、そこから使用分を引いた「残りの目安」が💰パネルに表示されます。管理画面で確認した残高に書き換えて保存すると、その会社の使用額は自動で0から数え直すよ（リセットボタンは押さなくて大丈夫）。金額はあくまで概算です。</div>
       <button class="btn ghost" id="btnResetUsage" style="margin-top:10px">累計使用量をリセット</button>
     </div>
     <div class="field">
@@ -1415,7 +1415,8 @@ function renderCost(){
     let val;
     if(hasCredit){
       const rem=Number(cr)-pu.usd;
-      val='$'+rem.toFixed(2)+'（'+yen(rem)+'）';
+      const at=store.creditSetAt&&store.creditSetAt[p.id];
+      val='$'+rem.toFixed(2)+'（'+yen(rem)+'）'+(at?' ・'+new Date(at).toLocaleDateString('ja-JP',{month:'numeric',day:'numeric'})+'更新':'');
     }else{
       val='残高未設定（使用 $'+pu.usd.toFixed(2)+'）';
     }
@@ -1714,11 +1715,24 @@ $('btnSaveSettings').addEventListener('click',()=>{
   store.window=Number($('setWindow').value);
   store.maxTokens=Number($('setMaxTokens').value);
   store.credits=store.credits||{};
+  store.creditSetAt=store.creditSetAt||{};
+  const creditUpdated=[];
   document.querySelectorAll('#creditRows [data-cr]').forEach(el=>{
+    const pid=el.dataset.cr;
     const v=el.value.trim();
-    if(v==='') delete store.credits[el.dataset.cr];
-    else store.credits[el.dataset.cr]=Number(v);
+    const before=store.credits[pid];
+    if(v===''){ delete store.credits[pid]; delete store.creditSetAt[pid]; return; }
+    const num=Number(v);
+    store.credits[pid]=num;
+    /* 残高を書き換えた会社だけ、使用額を0から数え直す（二重に引かないため） */
+    if(before===undefined||before===null||before===''||Number(before)!==num){
+      store.usageByProv=store.usageByProv||{};
+      store.usageByProv[pid]={inTok:0,outTok:0,usd:0};
+      store.creditSetAt[pid]=Date.now();
+      const pv=provById(pid); creditUpdated.push(pv?pv.name:pid);
+    }
   });
+  if(creditUpdated.length) setTimeout(()=>toast(creditUpdated.join('・')+'の残高を更新して、使用額を0から数え直すよ'),900);
   store.fx = Number($('setFx').value)||150;
   store.userName=$('setUserName').value.trim()||'みい';
   store.appName=$('setAppName').value.trim()||'ぴこチャット';
