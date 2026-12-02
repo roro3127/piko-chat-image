@@ -281,8 +281,16 @@ header .title .model{font-size:11px;color:var(--sub)}
 #drawAttachList{flex:none;padding:0 10px}
 #drawAttachList .extra-item{margin:6px 0 0}
 #drawInputBar{flex:none;display:flex;align-items:flex-end;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line)}
-#drawInputBar textarea{flex:1;resize:none;border:1.5px solid var(--line);border-radius:14px;padding:11px 12px;max-height:130px;min-height:46px;background:var(--bg);outline:none}
+#drawInputBar textarea{flex:1;resize:none;border:1.5px solid var(--line);border-radius:14px;padding:11px 12px;max-height:30vh;min-height:46px;background:var(--bg);outline:none}
 #drawInputBar textarea:focus{border-color:var(--accent)}
+#drawInputBar.expanded{align-items:stretch}
+#drawInputBar.expanded textarea{max-height:none;height:46vh !important}
+#btnDrawExpand{flex:none;width:34px;height:46px;font-size:16px;border-radius:12px;color:var(--sub)}
+.clamp{max-height:8.5em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
+.clamp-toggle{display:block;margin:-8px 0 12px auto;font-size:12px;font-weight:700;color:var(--accent-dark);background:none;border:none;padding:4px 2px}
+.bubble .clamp-toggle{margin:2px 0 0 auto}
+#genConvertBox .conv-fold{display:flex;align-items:center;justify-content:space-between;width:100%;font-size:13px;font-weight:800;color:var(--accent-dark);background:none;border:none;padding:2px 0;text-align:left}
+#genConvertBox.folded .conv-body{display:none}
 #btnDrawAttach{flex:none;width:40px;height:46px;font-size:20px;border-radius:12px}
 #drawSendBtn{flex:none;width:46px;height:46px;border-radius:50%;background:var(--accent);color:#fff;font-size:19px}
 #drawSendBtn:disabled{background:#e9cdd6}
@@ -667,7 +675,7 @@ header .title .model{font-size:11px;color:var(--sub)}
     <div id="genViewerMeta"></div>
     <div id="genViewerPrompt"></div>
     <button class="btn" id="btnGenSave" type="button">📥 写真に保存</button>
-    <div id="genViewerToolPrompt" style="display:none;font-size:12px;line-height:1.6;background:var(--panel);border:1.5px dashed var(--line);border-radius:12px;padding:10px 12px;margin-bottom:14px;white-space:pre-wrap;word-break:break-word;max-height:30vh;overflow-y:auto"></div>
+    <div id="genViewerToolPrompt" style="display:none;font-size:12px;line-height:1.6;background:var(--panel);border:1.5px dashed var(--line);border-radius:12px;padding:10px 12px;margin-bottom:14px;white-space:pre-wrap;word-break:break-word"></div>
     <button class="btn ghost" id="btnGenBuildToolPrompt" type="button" style="display:none">📝 画像用のプロンプトを作る（無料）</button>
     <button class="btn ghost" id="btnGenConvert" type="button">🔄 ほかのAI用に変換</button>
     <div id="genConvertBox" style="display:none"></div>
@@ -792,6 +800,7 @@ header .title .model{font-size:11px;color:var(--sub)}
   <div id="drawInputBar">
     <button type="button" id="btnDrawAttach" title="資料を添付">📎</button>
     <textarea id="drawInput" rows="1" placeholder="どんなイラストにする？"></textarea>
+    <button type="button" id="btnDrawExpand" title="入力欄を広げる">⤢</button>
     <button id="drawSendBtn">➤</button>
   </div>
   <input type="file" id="drawAttachFile" accept="image/*" style="display:none">
@@ -2839,6 +2848,8 @@ function openGenViewer(r){
   $('genViewerToolPrompt').textContent=tp?'画像用のプロンプト'+(r.toolPromptRebuilt?'（今の設定で組み立て直したもの）':'')+'：\n'+tp:'';
   $('btnGenCopyToolPrompt').style.display=tp?'block':'none';
   $('btnGenBuildToolPrompt').style.display=(!tp&&r.via!=='chat')?'block':'none';
+  applyClamp($('genViewerPrompt'),{lines:6});
+  applyClamp($('genViewerToolPrompt'),{lines:5});
   if(typeof renderConvertBox==='function') renderConvertBox(r);
   $('genViewerPanel').classList.add('open');
 }
@@ -2865,6 +2876,25 @@ function genReusablePrompt(r){
     return m?(m[1]||''):h;
   }).map(h=>h.trim()).filter(Boolean);
   return [root].concat(extras).filter(Boolean).join('\n');
+}
+/* 長い文章を畳んで「全部見る」で開けるようにする */
+function applyClamp(el,opts){
+  opts=opts||{};
+  if(!el) return;
+  const next=el.nextElementSibling;
+  if(next&&next.classList&&next.classList.contains('clamp-toggle')) next.remove();
+  el.classList.remove('clamp');
+  if(el.style.display==='none'||!el.textContent) return;
+  requestAnimationFrame(()=>{
+    const lh=parseFloat(getComputedStyle(el).lineHeight)||20;
+    if(el.scrollHeight<=lh*(opts.lines||6)+24) return;
+    el.classList.add('clamp');
+    const btn=document.createElement('button'); btn.type='button'; btn.className='clamp-toggle';
+    const set=open=>{ el.classList.toggle('clamp',!open); btn.textContent=open?'▲ たたむ':'▼ 全部見る'; };
+    set(false);
+    btn.addEventListener('click',e=>{ e.stopPropagation(); set(el.classList.contains('clamp')); });
+    el.insertAdjacentElement('afterend',btn);
+  });
 }
 async function copyTextToClipboard(text){
   try{
@@ -3320,7 +3350,8 @@ function renderDrawChat(){
     const div=document.createElement('div'); div.className='msg '+(m.role==='user'?'user':'assistant');
     const b=document.createElement('div'); b.className='bubble';
     if(m.role!=='user'){ const n=document.createElement('div'); n.className='name'; n.textContent=pname; b.appendChild(n); }
-    const t=document.createElement('div'); t.textContent=m.text||''; b.appendChild(t);
+    const t=document.createElement('div'); t.textContent=m.text||''; t.style.whiteSpace='pre-wrap'; b.appendChild(t);
+    if((m.text||'').length>160) setTimeout(()=>applyClamp(t,{lines:6}),0);
     if(m.attachCount){ const a=document.createElement('div'); a.className='draw-note'; a.textContent='📎 資料'+m.attachCount+'枚（資料は保存しないよ）'; b.appendChild(a); }
     (m.imageIds||[]).forEach(iid=>{
       const holder=document.createElement('div'); b.appendChild(holder);
@@ -3482,6 +3513,7 @@ async function sendDrawMessage(){
   if(room.titleAuto&&raw){ room.title=raw.replace(/\s+/g,' ').slice(0,24); room.titleAuto=false; }
   room.updated=Date.now(); save();
   $('drawInput').value='';
+  setDrawExpanded(false);
   drawAttachRefs=[]; renderDrawAttach();
   drawBusy=true; renderDrawChat();
   const roomId=room.id;
@@ -3628,6 +3660,21 @@ async function drawSendTurn(room,text,attaches,apiKey,isRetry){
   save();
 }
 $('drawSendBtn').addEventListener('click',sendDrawMessage);
+function drawInputAutoGrow(){
+  const ta=$('drawInput');
+  if($('drawInputBar').classList.contains('expanded')){ ta.style.height=''; return; }
+  ta.style.height='auto';
+  ta.style.height=Math.min(ta.scrollHeight+2,Math.round(window.innerHeight*0.3))+'px';
+}
+function setDrawExpanded(on){
+  $('drawInputBar').classList.toggle('expanded',on);
+  $('btnDrawExpand').textContent=on?'⤡':'⤢';
+  $('btnDrawExpand').title=on?'入力欄を小さくする':'入力欄を広げる';
+  drawInputAutoGrow();
+  if(on) $('drawInput').focus();
+}
+$('drawInput').addEventListener('input',drawInputAutoGrow);
+$('btnDrawExpand').addEventListener('click',()=>setDrawExpanded(!$('drawInputBar').classList.contains('expanded')));
 $('drawRoomSearch').addEventListener('input',renderDrawRooms);
 $('btnNewDrawRoom').addEventListener('click',()=>openDrawSetup(null));
 $('btnDrawSelectMode').addEventListener('click',()=>{ drawSelecting=!drawSelecting; if(!drawSelecting) drawSelected.clear(); renderDrawRooms(); });
@@ -3748,12 +3795,25 @@ function convertCopyRow(label,text){
   box.appendChild(head); box.appendChild(body);
   return box;
 }
-function renderConvertBox(record){
-  const box=$('genConvertBox'); box.innerHTML='';
+function renderConvertBox(record,openIt){
+  const outer=$('genConvertBox'); outer.innerHTML='';
   const c=record&&record.converted;
   $('btnGenConvert').textContent=c?'🔄 ほかのAI用の変換結果を作り直す':'🔄 ほかのAI用に変換';
-  if(!c){ box.style.display='none'; return; }
-  box.style.display='block';
+  if(!c){ outer.style.display='none'; return; }
+  outer.style.display='block';
+  outer.classList.toggle('folded',!openIt);
+  const fold=document.createElement('button'); fold.type='button'; fold.className='conv-fold';
+  const fl=document.createElement('span'); fl.textContent='🔄 ほかのAI用の変換結果';
+  const fm=document.createElement('span'); fm.textContent=openIt?'▲ たたむ':'▼ 開く';
+  fold.appendChild(fl); fold.appendChild(fm);
+  fold.addEventListener('click',()=>{
+    const nowOpen=outer.classList.contains('folded');
+    outer.classList.toggle('folded',!nowOpen);
+    fm.textContent=nowOpen?'▲ たたむ':'▼ 開く';
+    if(nowOpen) box.querySelectorAll('.conv-text').forEach(el=>applyClamp(el,{lines:4}));
+  });
+  outer.appendChild(fold);
+  const box=document.createElement('div'); box.className='conv-body'; outer.appendChild(box);
   const t=document.createElement('div'); t.className='conv-title'; t.textContent='🌐 汎用プロンプト（キャラの容姿なし）'; box.appendChild(t);
   const hint=document.createElement('div'); hint.className='conv-note'; hint.textContent='ChatGPTやGeminiに、みいとぴこの参考画像と一緒に貼って使ってね。'; box.appendChild(hint);
   box.appendChild(convertCopyRow('日本語版',c.generic_ja));
@@ -3775,6 +3835,7 @@ function renderConvertBox(record){
   const n2=document.createElement('div'); n2.className='conv-note';
   n2.textContent='「構図・人数」の 1girl, 1boy などが、みいの容姿プロンプトにもう入ってたら、重ならないように片方を消してね。';
   box.appendChild(n2);
+  if(openIt) box.querySelectorAll('.conv-text').forEach(el=>applyClamp(el,{lines:4}));
 }
 $('btnGenConvert').addEventListener('click',async()=>{
   const r=genViewerRecord; if(!r||convertBusy) return;
@@ -3796,7 +3857,7 @@ $('btnGenConvert').addEventListener('click',async()=>{
     store.imageUsage=store.imageUsage||[];
     store.imageUsage.push({ts:Date.now(),id:null,kind:'chat',via:'convert',model:out.model,usd:out.usd,textIn:out.inTok,imageIn:0,out:out.outTok});
     save();
-    if(genViewerRecord&&genViewerRecord.id===r.id){ genViewerRecord=cur; renderConvertBox(cur); }
+    if(genViewerRecord&&genViewerRecord.id===r.id){ genViewerRecord=cur; renderConvertBox(cur,true); }
     if($('imageLibraryPanel').classList.contains('open')) renderGenGallery();
     renderImageMonthSummary();
     toast('変換したよ（'+imageUsdText(out.usd)+'）');
@@ -3804,8 +3865,7 @@ $('btnGenConvert').addEventListener('click',async()=>{
     toast('変換できませんでした：'+err.message);
   }finally{
     convertBusy=false; btn.disabled=false;
-    if(btn.textContent.startsWith('変換中')) btn.textContent=old;
-    if(genViewerRecord) renderConvertBox(genViewerRecord);
+    if(btn.textContent.startsWith('変換中')) btn.textContent=(genViewerRecord&&genViewerRecord.converted)?'🔄 ほかのAI用の変換結果を作り直す':old;
   }
 });
 $('btnGenBuildToolPrompt').addEventListener('click',async()=>{
