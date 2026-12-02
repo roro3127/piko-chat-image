@@ -227,6 +227,13 @@ header .title .model{font-size:11px;color:var(--sub)}
 .gen-item.selected .gen-check{background:var(--accent);border-color:var(--accent)}
 .gen-empty{grid-column:1/-1;text-align:center;color:var(--sub);font-size:12px;padding:20px 0}
 #genViewerPanel{z-index:30}
+#genConvertBox{background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:12px;margin-bottom:14px}
+#genConvertBox .conv-title{font-size:13px;font-weight:800;color:var(--accent-dark);margin:6px 0 4px}
+#genConvertBox .conv-block{border-top:1px dashed var(--line);padding:8px 0}
+#genConvertBox .conv-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:700;margin-bottom:4px}
+#genConvertBox .conv-copy{flex:none;font-size:11px;font-weight:700;border:1.5px solid var(--line);background:var(--bg);border-radius:8px;padding:4px 8px;color:var(--accent-dark)}
+#genConvertBox .conv-text{font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-word;background:var(--bg);border-radius:8px;padding:8px 10px}
+#genConvertBox .conv-note{font-size:11px;color:var(--sub);line-height:1.6;margin-top:4px}
 #drawRoomsPanel{z-index:21}
 #drawChatPanel{z-index:22}
 #drawSetupPanel{z-index:25}
@@ -661,6 +668,9 @@ header .title .model{font-size:11px;color:var(--sub)}
     <div id="genViewerPrompt"></div>
     <button class="btn" id="btnGenSave" type="button">📥 写真に保存</button>
     <div id="genViewerToolPrompt" style="display:none;font-size:12px;line-height:1.6;background:var(--panel);border:1.5px dashed var(--line);border-radius:12px;padding:10px 12px;margin-bottom:14px;white-space:pre-wrap;word-break:break-word;max-height:30vh;overflow-y:auto"></div>
+    <button class="btn ghost" id="btnGenBuildToolPrompt" type="button" style="display:none">📝 画像用のプロンプトを作る（無料）</button>
+    <button class="btn ghost" id="btnGenConvert" type="button">🔄 ほかのAI用に変換</button>
+    <div id="genConvertBox" style="display:none"></div>
     <button class="btn" id="btnGenConsult" type="button">💬 このイラストについて相談する</button>
     <button class="btn ghost" id="btnGenRemake" type="button">🔄 同じプロンプトで作り直す</button>
     <button class="btn ghost" id="btnGenCopyPrompt" type="button">📋 プロンプトをコピー</button>
@@ -2667,7 +2677,7 @@ $('btnGenerateImage').addEventListener('click',async()=>{
     const styleLabel={normal:'通常アニメ調',chibiPop:'ちびキャラ① ポップ',chibiSoft:'ちびキャラ② ふんわり'}[style]||style;
     const editNote=restyle?('絵柄を「'+styleLabel+'」に描き直し'+(prompt?'：'+prompt:'')):prompt;
     const editHistory=editing?editing.editHistory.concat([editNote]):[];
-    const record={id,blob,type:'image/png',prompt:rootPrompt,rootPrompt,editHistory,parentId:editing?editing.id:null,model,size,quality,style,created:createdAt,cost};
+    const record={id,blob,type:'image/png',prompt:rootPrompt,rootPrompt,editHistory,parentId:editing?editing.id:null,model,size,quality,style,created:createdAt,cost,toolPrompt:fullPrompt};
     await imageDbPut('generated',record);
     if(cost){
       store.imageUsage=store.imageUsage||[];
@@ -2826,8 +2836,10 @@ function openGenViewer(r){
   $('genViewerPrompt').textContent=ptxt;
   const tp=r.toolPrompt||'';
   $('genViewerToolPrompt').style.display=tp?'block':'none';
-  $('genViewerToolPrompt').textContent=tp?'画像用のプロンプト：\n'+tp:'';
+  $('genViewerToolPrompt').textContent=tp?'画像用のプロンプト'+(r.toolPromptRebuilt?'（今の設定で組み立て直したもの）':'')+'：\n'+tp:'';
   $('btnGenCopyToolPrompt').style.display=tp?'block':'none';
+  $('btnGenBuildToolPrompt').style.display=(!tp&&r.via!=='chat')?'block':'none';
+  if(typeof renderConvertBox==='function') renderConvertBox(r);
   $('genViewerPanel').classList.add('open');
 }
 $('btnGenSave').addEventListener('click',async()=>{
@@ -2877,7 +2889,7 @@ $('btnGenCopyPrompt').addEventListener('click',async()=>{
 $('btnGenRemake').addEventListener('click',()=>{
   if(!genViewerRecord) return;
   const r=genViewerRecord;
-  const text=r.toolPrompt||genReusablePrompt(r);
+  const text=(r.via==='chat'&&r.toolPrompt)?r.toolPrompt:genReusablePrompt(r);
   closeGenViewer();
   ['genViewerPanel','imageLibraryPanel','drawChatPanel','drawSetupPanel','drawRoomsPanel'].forEach(id=>$(id).classList.remove('open'));
   openImageGenerate();
@@ -3636,6 +3648,182 @@ $('btnGenConsult').addEventListener('click',async()=>{
 $('btnGenCopyToolPrompt').addEventListener('click',async()=>{
   if(!genViewerRecord||!genViewerRecord.toolPrompt) return;
   toast(await copyTextToClipboard(genViewerRecord.toolPrompt)?'画像用のプロンプトをコピーしました':'コピーできませんでした');
+});
+
+
+/* ================= ほかのAI用に変換（汎用プロンプト・PixAIタグ） ================= */
+const CONVERT_CLAUDE_MODEL='claude-haiku-5-5';
+const CONVERT_OPENAI_MODEL='gpt-5-mini';
+const PIXAI_SECTIONS=[['composition','構図・人数'],['outfit','服装'],['pose','ポーズ・表情'],['background','背景・場所'],['mood','雰囲気・光']];
+let convertBusy=false;
+
+function convertInstruction(sourceText){
+  return [
+    'You convert an illustration prompt into prompts for other image AIs. Look at the attached illustration and the prompt text below.',
+    'The characters are "Mii" (みい) and "Piko" (ぴこ), plus possibly friend characters. The user already has separate prompts / reference images for each character\'s appearance.',
+    'STRICT RULE: Remove ALL character appearance details: hair color, hair style, eye color, skin, face features, body type, height, age, species traits. Refer to characters only by name. Outfits, accessories worn in this scene, poses, expressions, props, background, lighting, mood, composition and art style are allowed.',
+    '',
+    'Return ONLY a JSON object (no code fences, no extra text) with exactly these keys:',
+    '{',
+    '  "generic_ja": "Japanese prompt for general image AIs (ChatGPT, Gemini). Natural sentences. Start with something like 「参考画像のみいとぴこで描いてください。」 Then scene, outfits, poses, expressions, background, lighting, mood, composition, art style. No appearance details.",',
+    '  "generic_en": "The same content in English, starting with \\"Draw Mii and Piko from the reference images.\\"",',
+    '  "pixai": {',
+    '    "composition": {"tags": "...", "note_ja": "..."},',
+    '    "outfit": {"tags": "...", "note_ja": "..."},',
+    '    "pose": {"tags": "...", "note_ja": "..."},',
+    '    "background": {"tags": "...", "note_ja": "..."},',
+    '    "mood": {"tags": "...", "note_ja": "..."}',
+    '  },',
+    '  "pixai_negative": "extra negative tags",',
+    '  "pixai_tip_ja": "one or two sentences of advice in Japanese for using these tags on PixAI"',
+    '}',
+    '',
+    'PixAI tag rules: Danbooru-style tags, lowercase English, separated by ", ". ASCII letters, digits, spaces, hyphens and commas ONLY. No parentheses, no weights, no colons, no quotes, no Japanese, no emoji. About 40 tags in total across all sections, the most important first.',
+    'composition: count and framing tags such as 1girl, 1boy, couple, upper body, cowboy shot, from side. outfit: clothing and accessories in this picture. pose: actions, gestures, expressions. background: place, objects, season, time of day. mood: lighting, colors, atmosphere.',
+    'Each note_ja: a short Japanese explanation of what the tags in that section mean, so a beginner can learn (one or two sentences, mention a few key tags with their meaning).',
+    'pixai_negative: only additions useful for this scene (e.g. extra limbs, bad hands, photorealistic, 3d). ASCII tags only.',
+    '',
+    'PROMPT TEXT:',
+    sourceText||'(no text; rely on the image)'
+  ].join('\n');
+}
+function sanitizeTags(t){
+  return String(t||'').replace(/:\s*-?[\d.]+/g,'').replace(/[^A-Za-z0-9 ,\-_]/g,' ').replace(/\s*,\s*/g,', ').replace(/\s{2,}/g,' ').replace(/(, )+/g,', ').replace(/^, |, $/g,'').trim();
+}
+function parseConvertJson(text){
+  const t=String(text||'').replace(/```json|```/g,'');
+  const a=t.indexOf('{'), b=t.lastIndexOf('}');
+  if(a<0||b<=a) throw new Error('変換結果を読み取れませんでした');
+  const o=JSON.parse(t.slice(a,b+1));
+  const px=o.pixai||{};
+  const out={generic_ja:String(o.generic_ja||'').trim(),generic_en:String(o.generic_en||'').trim(),pixai:{},
+    pixai_negative:sanitizeTags(o.pixai_negative),pixai_tip_ja:String(o.pixai_tip_ja||'').trim()};
+  PIXAI_SECTIONS.forEach(([k])=>{ const sec=px[k]||{}; out.pixai[k]={tags:sanitizeTags(sec.tags),note_ja:String(sec.note_ja||'').trim()}; });
+  if(!out.generic_ja&&!out.generic_en&&!PIXAI_SECTIONS.some(([k])=>out.pixai[k].tags)) throw new Error('変換結果が空でした');
+  return out;
+}
+async function runConvert(record){
+  const src=[record.toolPrompt?('Image prompt:\n'+record.toolPrompt):'',
+    'User request:\n'+[genRootPrompt(record)].concat(genEditHistory(record)).filter(Boolean).join('\n')].filter(Boolean).join('\n\n');
+  const instr=convertInstruction(src);
+  const p=await prepareRefForSend({id:'conv',blob:record.blob,name:'conv'});
+  const dataUrl=await blobToDataUrl(p.blob);
+  const b64=dataUrl.split(',')[1];
+  const claudeKey=keyOf('anthropic'), openaiKey=keyOf('openai');
+  let lastErr=null;
+  if(claudeKey){
+    try{
+      const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{
+        'Content-Type':'application/json','x-api-key':claudeKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+        body:JSON.stringify({model:CONVERT_CLAUDE_MODEL,max_tokens:2000,messages:[{role:'user',content:[
+          {type:'image',source:{type:'base64',media_type:'image/jpeg',data:b64}},{type:'text',text:instr}]}]})});
+      const data=await res.json().catch(()=>({}));
+      if(!res.ok) throw new Error((data.error&&data.error.message)||('HTTP '+res.status));
+      const text=(data.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('');
+      const result=parseConvertJson(text);
+      const ui=Number(data.usage&&data.usage.input_tokens)||0, uo=Number(data.usage&&data.usage.output_tokens)||0;
+      return {result,usd:calcUsd('anthropic::'+CONVERT_CLAUDE_MODEL,ui,uo)||0,inTok:ui,outTok:uo,prov:'anthropic',model:CONVERT_CLAUDE_MODEL};
+    }catch(e){ lastErr=e; }
+  }
+  if(openaiKey){
+    const res=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+openaiKey},
+      body:JSON.stringify({model:CONVERT_OPENAI_MODEL,messages:[{role:'user',content:[{type:'image_url',image_url:{url:dataUrl}},{type:'text',text:instr}]}]})});
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok) throw new Error((data.error&&data.error.message)||('HTTP '+res.status));
+    const text=data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content||'';
+    const result=parseConvertJson(text);
+    const ui=Number(data.usage&&data.usage.prompt_tokens)||0, uo=Number(data.usage&&data.usage.completion_tokens)||0;
+    return {result,usd:calcUsd('openai::'+CONVERT_OPENAI_MODEL,ui,uo)||0,inTok:ui,outTok:uo,prov:'openai',model:CONVERT_OPENAI_MODEL};
+  }
+  throw lastErr||new Error('ClaudeかOpenAIのAPIキーを設定してね');
+}
+function convertCopyRow(label,text){
+  const box=document.createElement('div'); box.className='conv-block';
+  const head=document.createElement('div'); head.className='conv-head';
+  const h=document.createElement('span'); h.textContent=label;
+  const btn=document.createElement('button'); btn.type='button'; btn.className='conv-copy'; btn.textContent='📋 コピー';
+  btn.addEventListener('click',async()=>{ toast(await copyTextToClipboard(text)?label+'をコピーしました':'コピーできませんでした'); });
+  head.appendChild(h); head.appendChild(btn);
+  const body=document.createElement('div'); body.className='conv-text'; body.textContent=text||'（なし）';
+  box.appendChild(head); box.appendChild(body);
+  return box;
+}
+function renderConvertBox(record){
+  const box=$('genConvertBox'); box.innerHTML='';
+  const c=record&&record.converted;
+  $('btnGenConvert').textContent=c?'🔄 ほかのAI用の変換結果を作り直す':'🔄 ほかのAI用に変換';
+  if(!c){ box.style.display='none'; return; }
+  box.style.display='block';
+  const t=document.createElement('div'); t.className='conv-title'; t.textContent='🌐 汎用プロンプト（キャラの容姿なし）'; box.appendChild(t);
+  const hint=document.createElement('div'); hint.className='conv-note'; hint.textContent='ChatGPTやGeminiに、みいとぴこの参考画像と一緒に貼って使ってね。'; box.appendChild(hint);
+  box.appendChild(convertCopyRow('日本語版',c.generic_ja));
+  box.appendChild(convertCopyRow('英語版',c.generic_en));
+  const t2=document.createElement('div'); t2.className='conv-title'; t2.textContent='🏷️ PixAI用タグ（容姿のタグなし）'; box.appendChild(t2);
+  const all=PIXAI_SECTIONS.map(([k])=>c.pixai[k]&&c.pixai[k].tags).filter(Boolean).join(', ');
+  box.appendChild(convertCopyRow('ポジティブ（まとめて）',all));
+  PIXAI_SECTIONS.forEach(([k,label])=>{
+    const sec=c.pixai[k]; if(!sec||!sec.tags) return;
+    const row=convertCopyRow(label,sec.tags);
+    if(sec.note_ja){ const n=document.createElement('div'); n.className='conv-note'; n.textContent='💡 '+sec.note_ja; row.appendChild(n); }
+    box.appendChild(row);
+  });
+  box.appendChild(convertCopyRow('ネガティブに足すもの',c.pixai_negative));
+  if(c.pixai_tip_ja){ const tip=document.createElement('div'); tip.className='conv-note'; tip.textContent='✨ '+c.pixai_tip_ja; box.appendChild(tip); }
+  const meta=document.createElement('div'); meta.className='conv-note'; meta.style.textAlign='right';
+  meta.textContent=(c.at?genFormatDate(c.at)+'・':'')+(c.model||'')+(typeof c.usd==='number'?'・'+imageUsdText(c.usd):'');
+  box.appendChild(meta);
+  const n2=document.createElement('div'); n2.className='conv-note';
+  n2.textContent='「構図・人数」の 1girl, 1boy などが、みいの容姿プロンプトにもう入ってたら、重ならないように片方を消してね。';
+  box.appendChild(n2);
+}
+$('btnGenConvert').addEventListener('click',async()=>{
+  const r=genViewerRecord; if(!r||convertBusy) return;
+  if(r.converted&&!await confirmDlg('変換結果を作り直す？\n少しだけAPIの料金がかかるよ（1回0.1円くらい）。','作り直す')) return;
+  convertBusy=true;
+  const btn=$('btnGenConvert'); const old=btn.textContent; btn.disabled=true; btn.textContent='変換中…（10秒くらいかかるよ）';
+  try{
+    const out=await runConvert(r);
+    const cur=await imageDbGet('generated',r.id);
+    if(!cur) throw new Error('イラストが見つかりません');
+    cur.converted=Object.assign({},out.result,{at:Date.now(),model:out.model,usd:out.usd});
+    await imageDbPut('generated',cur);
+    /* 料金の記録 */
+    store.usage=store.usage||{inTok:0,outTok:0,usd:0};
+    store.usage.usd+=out.usd; store.usage.inTok+=out.inTok; store.usage.outTok+=out.outTok;
+    store.usageByProv=store.usageByProv||{};
+    const pu=store.usageByProv[out.prov]=store.usageByProv[out.prov]||{inTok:0,outTok:0,usd:0};
+    pu.usd+=out.usd; pu.inTok+=out.inTok; pu.outTok+=out.outTok;
+    store.imageUsage=store.imageUsage||[];
+    store.imageUsage.push({ts:Date.now(),id:null,kind:'chat',via:'convert',model:out.model,usd:out.usd,textIn:out.inTok,imageIn:0,out:out.outTok});
+    save();
+    if(genViewerRecord&&genViewerRecord.id===r.id){ genViewerRecord=cur; renderConvertBox(cur); }
+    if($('imageLibraryPanel').classList.contains('open')) renderGenGallery();
+    renderImageMonthSummary();
+    toast('変換したよ（'+imageUsdText(out.usd)+'）');
+  }catch(err){
+    toast('変換できませんでした：'+err.message);
+  }finally{
+    convertBusy=false; btn.disabled=false;
+    if(btn.textContent.startsWith('変換中')) btn.textContent=old;
+    if(genViewerRecord) renderConvertBox(genViewerRecord);
+  }
+});
+$('btnGenBuildToolPrompt').addEventListener('click',async()=>{
+  const r=genViewerRecord; if(!r) return;
+  try{
+    const ss=await loadStyleSettings();
+    const style=r.style||'normal';
+    const ctx=await collectAllRefs(style,true,{mii:true,piko:true,guests:[]},[]);
+    const text=genReusablePrompt(r);
+    if(!text){ toast('このイラストには描きたい内容の記録がないよ'); return; }
+    const tp=buildImagePrompt(text,ss,style,ctx);
+    const cur=await imageDbGet('generated',r.id); if(!cur) return;
+    cur.toolPrompt=tp; cur.toolPromptRebuilt=true;
+    await imageDbPut('generated',cur);
+    openGenViewer(cur);
+    if($('imageLibraryPanel').classList.contains('open')) renderGenGallery();
+    toast('画像用のプロンプトを作ったよ');
+  }catch(err){ toast('作れませんでした：'+err.message); }
 });
 
 </script>
