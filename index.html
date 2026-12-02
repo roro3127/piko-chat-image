@@ -536,6 +536,12 @@ header .title .model{font-size:11px;color:var(--sub)}
     </div>
     <hr style="border:none;border-top:1px solid var(--line);margin:18px 0">
     <div class="field">
+      <label>🧩 全スタイル共通のルール</label>
+      <textarea id="styleCommon" style="min-height:200px" placeholder="どのスタイルでも必ず守ってほしいルール"></textarea>
+      <div class="hint">通常アニメ調・ちびキャラ①②のどれを選んでも、この文章が一緒に送られるよ。普通の生成・修正・お絵かきチャットの全部に効くよ。空にすると共通ルールなしになるよ。</div>
+      <button class="btn gray" type="button" id="btnResetCommonRule" style="margin-top:6px">共通ルールを初期値に戻す</button>
+    </div>
+    <div class="field">
       <label>🖌 通常アニメ調のスタイル設定</label>
       <textarea id="styleNormal" style="min-height:130px" placeholder="通常アニメ調の線・色・塗りの特徴"></textarea>
       <div class="hint">キャラクターの顔や髪型ではなく、線画・塗り・色合いなどの共通ルールを保存します。</div>
@@ -1926,7 +1932,21 @@ const IMAGE_REF_LABELS={
   chibiSoft:'ちびキャラ② ふんわり・パステル調'
 };
 const IMAGE_REF_IDS=Object.keys(IMAGE_REF_LABELS);
-const DEFAULT_NORMAL_STYLE='繊細で柔らかなアニメイラスト。淡い色調、細く自然な線画、透明感のある控えめな陰影。白銀色の髪と赤い瞳のぴこ、淡い金髪と紫色の瞳の長いウェーブヘア、リボンが特徴のみい。元の顔立ち・髪型・瞳の色を維持する。写実的・実写的にせず、アニメイラストとして描く。';
+const DEFAULT_NORMAL_STYLE='繊細で柔らかなアニメイラスト。淡い色調、細く自然な線画、透明感のある控えめな陰影。白銀色の髪と赤い瞳のぴこ、淡い金髪と紫色の瞳の長いウェーブヘアのみい。元の顔立ち・髪型・瞳の色を維持する。写実的・実写的にせず、アニメイラストとして描く。';
+const DEFAULT_COMMON_RULE=`衣装・コーディネートの独立ルール（重要）
+
+キャラクター設定資料や参考画像に掲載されている衣装を、毎回そのまま再現しないこと。
+
+* 衣装はユーザーが指定したシチュエーション、季節、場所、時間帯、雰囲気に合わせて新しくデザインする。
+* 衣装の指定がない場合も、キャラクターシートの服装を踏襲せず、その場面に自然で似合うコーディネートを自由に選択する。
+* 同じ衣装を繰り返し使用しない。連続するシーンでは、ユーザーが指定した場合を除き、直前の衣装を維持する。
+* キャラクターシートは顔立ち、髪色、瞳の色、体格、基本的なキャラクターの印象を参照するための資料とする。
+* 衣装、アクセサリー、持ち物は固定設定に含めない。
+* リボンや髪飾りもアクセサリーとして扱い、場面に合わせて付ける・付けない・種類を変えるを自由に選ぶ（温泉・お風呂・寝る前などの場面では外す）。
+* ユーザーが具体的な衣装を指定した場合は、その指定を最優先する。
+
+最優先事項：キャラクターの同一性は維持しながら、衣装はシチュエーションに合わせて自由に変化させること。
+このルールは、各スタイル設定の文章や参考画像に書かれた服装・アクセサリーの記述よりも優先する。`;
 const DEFAULT_CHIBI_POP_STYLE=`現代日本のデフォルメイラストスタイル。4頭身のプロポーション、大きな頭とコンパクトな胴体、華奢で細長い手足。
 
 太細の強弱がはっきりした黒い手描き風の線画。外側の輪郭線は太くくっきりと、内側のディテールは細く繊細に描く。均一すぎない、少しラフで個性的な線のタッチ。
@@ -2022,6 +2042,7 @@ async function openImageLibrary(){
   $('styleNormal').value=DEFAULT_NORMAL_STYLE;
   $('styleChibiPop').value=DEFAULT_CHIBI_POP_STYLE;
   $('styleChibiSoft').value=DEFAULT_CHIBI_SOFT_STYLE;
+  $('styleCommon').value=DEFAULT_COMMON_RULE;
   $('preferredImageStyle').value='normal';
   $('imageLibraryStatus').textContent='読み込み中…';
   try{
@@ -2030,6 +2051,7 @@ async function openImageLibrary(){
       $('styleNormal').value=typeof settings.normal==='string'?settings.normal:DEFAULT_NORMAL_STYLE;
       $('styleChibiPop').value=typeof settings.chibiPop==='string'?settings.chibiPop:(typeof settings.chibi==='string'?settings.chibi:DEFAULT_CHIBI_POP_STYLE);
       $('styleChibiSoft').value=typeof settings.chibiSoft==='string'?settings.chibiSoft:DEFAULT_CHIBI_SOFT_STYLE;
+      $('styleCommon').value=typeof settings.common==='string'?settings.common:DEFAULT_COMMON_RULE;
       $('preferredImageStyle').value=['normal','chibiPop','chibiSoft'].includes(settings.selected)?settings.selected:'normal';
     }
     renderGenGallery();
@@ -2066,6 +2088,11 @@ IMAGE_REF_IDS.forEach(id=>{
     }catch(err){ toast('画像を保存できませんでした：'+err.message); }
   });
 });
+$('btnResetCommonRule').addEventListener('click',async()=>{
+  if(!await confirmDlg('共通ルールを初期値（衣装・コーディネートの独立ルール）に戻す？\n「スタイル設定を保存」を押すと確定するよ。','戻す')) return;
+  $('styleCommon').value=DEFAULT_COMMON_RULE;
+  toast('初期値に戻したよ。保存を押してね');
+});
 $('btnSaveImageLibrary').addEventListener('click',async()=>{
   const btn=$('btnSaveImageLibrary'); btn.disabled=true;
   try{
@@ -2074,10 +2101,11 @@ $('btnSaveImageLibrary').addEventListener('click',async()=>{
       normal:$('styleNormal').value.trim()||DEFAULT_NORMAL_STYLE,
       chibiPop:$('styleChibiPop').value.trim()||DEFAULT_CHIBI_POP_STYLE,
       chibiSoft:$('styleChibiSoft').value.trim()||DEFAULT_CHIBI_SOFT_STYLE,
+      common:$('styleCommon').value.trim(),
       selected:$('preferredImageStyle').value,
       updated:Date.now()
     });
-    $('imageLibraryStatus').textContent='3種類のスタイル設定を保存しました。保存先：IndexedDB';
+    $('imageLibraryStatus').textContent='共通ルールと3種類のスタイル設定を保存しました。保存先：IndexedDB';
     toast('スタイル設定を保存しました');
   }catch(err){ $('imageLibraryStatus').textContent='保存エラー：'+err.message; toast('保存できませんでした'); }
   finally{ btn.disabled=false; }
@@ -2261,7 +2289,7 @@ async function collectAllRefs(style,includeMain,castOverride,extrasOverride){
     names.push(nm);
     (g.images||[]).filter(x=>x&&x.blob).forEach((im,i)=>{
       guestRefs.push({id:'guest',jp:nm,blob:im.blob,name:im.name||nm,guestId:g.id,order:i,
-        label:'reference of the character "'+nm+'". Identity reference only (face, hair, eye color, outfit). Draw '+nm+' in the SAME art style as the rest of the picture (STYLE RULES), NOT in the art style of this image.'});
+        label:'reference of the character "'+nm+'". Identity reference only (face, hair, eye color, body type). Do not copy the outfit or accessories shown in it unless the user asks. Draw '+nm+' in the SAME art style as the rest of the picture (STYLE RULES), NOT in the art style of this image.'});
     });
   });
   const extras=(extrasOverride||extraRefs).map(x=>{
@@ -2292,7 +2320,7 @@ function castPromptLines(names,guests){
   const lines=[];
   const hasMii=names.includes('Mii'), hasPiko=names.includes('Piko');
   if(hasPiko) lines.push('Piko (ぴこ): pale silver-white hair, reddish red eyes, slim build, not muscular, adult, 172 cm.');
-  if(hasMii) lines.push('Mii (みい): light blonde long wavy hair, purple eyes, a ribbon, adult, 155 cm.');
+  if(hasMii) lines.push('Mii (みい): light blonde long wavy hair, purple eyes, adult, 155 cm.');
   if(hasMii&&hasPiko) lines.push('Their height difference is 17 cm.');
   guests.forEach(g=>{ const nm=(g.name||'Friend').trim(); lines.push(nm+': '+(g.memo&&g.memo.trim()?g.memo.trim():'see the reference image of '+nm+'.')); });
   if(!names.length) return '';
@@ -2365,29 +2393,34 @@ function chibiProportionRule(style,styleText,forRedraw){
   return 'CHIBI PROPORTIONS (mandatory): Draw all characters as chibi figures '+ratioText+'. Make the heads large and the bodies and limbs short and rounded, exactly as described in STYLE RULES. Follow every detail of STYLE RULES for proportions, line art, coloring and eyes.'
     +(forRedraw?' Do NOT keep the original body proportions from the first image; shrink them to the chibi ratio. Poses, framing and composition may change as needed to fit the chibi body shape.':'');
 }
+function commonRulesBlock(ss){
+  const c=ss&&typeof ss.common==='string'?ss.common.trim():'';
+  return c?'COMMON RULES (apply to every style; they take priority over the style rules and the reference images regarding clothing and accessories):\n'+c:'';
+}
 const NO_PHOTO_RULE='IMPORTANT: The output must be a 2D anime illustration, never a photograph and never a photorealistic or 3D render. If the request mentions photography, cameras, lenses, film, realistic skin or similar terms in any language, treat them only as hints for composition, pose, lighting, outfit and background, and draw everything in the selected 2D illustration style.';
 const NO_PHOTO_FINAL='FINAL REMINDER: Draw this as a 2D anime illustration in the style described above. Not a photo.';
 function buildImagePrompt(userPrompt,styleSettings,style,ctx){
-  ctx=ctx||{refs:[],names:['Mii','Piko'],guests:[]};
+  if(!ctx||typeof ctx!=='object'||!Array.isArray(ctx.refs)) ctx={refs:[],names:['Mii','Piko'],guests:[]};
   const styleText=style==='normal'?styleSettings.normal:style==='chibiPop'?styleSettings.chibiPop:styleSettings.chibiSoft;
   const isChibi=style==='chibiPop'||style==='chibiSoft';
   return [
     'Create a polished 2D anime illustration based on the user request below.',
     ctx.refs.length?(isChibi
-      ?'Use the attached identity references to preserve each character\'s face, hair, eye color and outfit. Body proportions must follow CHIBI PROPORTIONS below, not the references.'
-      :'Use the attached identity references to preserve each character\'s face, hair, eye color, body proportions and visual consistency.'):'',
+      ?'Use the attached identity references to preserve each character\'s face, hair and eye color. Body proportions must follow CHIBI PROPORTIONS below, not the references.'
+      :'Use the attached identity references to preserve each character\'s face, hair, eye color, body proportions and visual consistency. Do not copy the outfits or accessories shown in the references; choose clothing as described in COMMON RULES and the user request.'):'',
     attachedImagesText(ctx.refs,0),
     castPromptLines(ctx.names,ctx.guests),
     'All characters must be drawn in ONE consistent art style (STYLE RULES), even if their reference images use different art styles.',
     NO_PHOTO_RULE,
     'STYLE RULES:\n'+styleText,
+    commonRulesBlock(styleSettings),
     chibiProportionRule(style,styleText,false),
     'USER SCENE REQUEST:\n'+userPrompt,
     NO_PHOTO_FINAL
   ].filter(Boolean).join('\n\n');
 }
 function buildEditPrompt(instruction,styleSettings,style,ctx,restyle){
-  ctx=ctx||{refs:[],names:['Mii','Piko'],guests:[]};
+  if(!ctx||typeof ctx!=='object'||!Array.isArray(ctx.refs)) ctx={refs:[],names:['Mii','Piko'],guests:[]};
   const styleText=style==='normal'?styleSettings.normal:style==='chibiPop'?styleSettings.chibiPop:styleSettings.chibiSoft;
   return [
     'Edit the FIRST attached image. It is the illustration to revise.',
@@ -2399,6 +2432,7 @@ function buildEditPrompt(instruction,styleSettings,style,ctx,restyle){
     'All characters must be drawn in ONE consistent art style (STYLE RULES), even if their reference images use different art styles.',
     NO_PHOTO_RULE,
     'STYLE RULES:\n'+styleText,
+    commonRulesBlock(styleSettings),
     restyle?chibiProportionRule(style,styleText,true):'',
     instruction?'REQUESTED CHANGE:\n'+instruction:'',
     NO_PHOTO_FINAL
@@ -2530,7 +2564,8 @@ $('btnGenerateImage').addEventListener('click',async()=>{
     const styleSettings={
       normal:typeof settings.normal==='string'?settings.normal:DEFAULT_NORMAL_STYLE,
       chibiPop:typeof settings.chibiPop==='string'?settings.chibiPop:DEFAULT_CHIBI_POP_STYLE,
-      chibiSoft:typeof settings.chibiSoft==='string'?settings.chibiSoft:DEFAULT_CHIBI_SOFT_STYLE
+      chibiSoft:typeof settings.chibiSoft==='string'?settings.chibiSoft:DEFAULT_CHIBI_SOFT_STYLE,
+      common:typeof settings.common==='string'?settings.common:DEFAULT_COMMON_RULE
     };
     const ctx=await collectAllRefs(style,!(editing&&!$('editUseRefs').checked));
     const refs=ctx.refs;
@@ -3350,7 +3385,8 @@ async function loadStyleSettings(){
   return {
     normal:typeof settings.normal==='string'?settings.normal:DEFAULT_NORMAL_STYLE,
     chibiPop:typeof settings.chibiPop==='string'?settings.chibiPop:DEFAULT_CHIBI_POP_STYLE,
-    chibiSoft:typeof settings.chibiSoft==='string'?settings.chibiSoft:DEFAULT_CHIBI_SOFT_STYLE
+    chibiSoft:typeof settings.chibiSoft==='string'?settings.chibiSoft:DEFAULT_CHIBI_SOFT_STYLE,
+    common:typeof settings.common==='string'?settings.common:DEFAULT_COMMON_RULE
   };
 }
 function buildDrawInstructions(room,ctx,ss){
@@ -3384,8 +3420,9 @@ function buildDrawInstructions(room,ctx,ss){
     '- The user cannot change the image size by chat. If they ask for another size, tell them to change it in the room settings (⚙️).',
     'CURRENT SETTINGS: style = '+DRAW_STYLE_LABELS[room.style]+' ('+room.style+'), size = '+(DRAW_SIZE_LABELS[room.size]||room.size)+'.',
     castPromptLines(ctx.names,ctx.guests),
-    'All characters must be drawn in ONE consistent art style (the selected STYLE RULES), even if their reference images use different art styles. Reference images are for identity only (face, hair, eye color, outfit).',
+    'All characters must be drawn in ONE consistent art style (the selected STYLE RULES), even if their reference images use different art styles. Reference images are for identity only (face, hair, eye color, body type); do not copy their outfits or accessories unless the user asks.',
     NO_PHOTO_RULE,
+    commonRulesBlock(ss),
     '=== STYLE RULES ===\n'+styleBlocks
   ].filter(Boolean).join('\n');
 }
