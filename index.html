@@ -610,6 +610,11 @@ header .title .model{font-size:11px;color:var(--sub)}
         <button type="button" id="btnClearImageForm" style="flex:none;font-size:12px;font-weight:700;color:var(--accent-dark);border:1.5px solid var(--line);background:var(--panel);border-radius:10px;padding:6px 10px">🧹 クリア</button>
       </div>
       <textarea id="imagePrompt" class="image-prompt" placeholder="例：みいとぴこがクリスマスの街を歩いている。二人とも笑顔で、夜のイルミネーションがきらきらしている。"></textarea>
+      <div id="expandRow" style="display:flex;gap:8px;margin-top:6px">
+        <button type="button" class="btn ghost" id="btnExpandPrompt" style="margin:0;flex:1;padding:10px;font-size:13px">✨ プロンプトをふくらませる</button>
+        <button type="button" class="btn gray" id="btnUndoExpand" style="margin:0;flex:none;padding:10px 12px;font-size:13px;display:none">↩ 元に戻す</button>
+      </div>
+      <div class="hint" id="expandHint">ざっくり書いた文章を、「誰が・何をして・どんな表情か・構図」まで細かくふくらませるよ。入力欄に入るから、読んで直してから生成してね。（Claude Haiku・1回0.1円もかからないくらい）</div>
     </div>
     <div class="field">
       <label>👥 登場するキャラ</label>
@@ -644,17 +649,18 @@ header .title .model{font-size:11px;color:var(--sub)}
       <div class="field">
         <label>✨ 画質</label>
         <select id="imageQuality">
-          <option value="medium">標準</option>
-          <option value="high" selected>高画質</option>
+          <option value="medium" selected>標準</option>
+          <option value="high">高画質</option>
           <option value="low">速度優先</option>
         </select>
       </div>
       <div class="field">
         <label>🤖 画像生成モデル</label>
         <select id="imageModel">
-          <option value="gpt-image-2.6-flare" selected>GPT Image 2.6 Flare</option>
+          <option value="gpt-image-2.5-flare" selected>GPT Image 2.5 Flare</option>
+          <option value="gpt-image-2.5-sunburst">GPT Image 2.5 Sunburst</option>
+          <option value="gpt-image-2.6-flare">GPT Image 2.6 Flare</option>
           <option value="gpt-image-2.6-sunburst">GPT Image 2.6 Sunburst</option>
-          <option value="gpt-image-2.5-flare">GPT Image 2.5 Flare</option>
         </select>
       </div>
     </div>
@@ -2163,7 +2169,7 @@ $('btnSaveImageLibrary').addEventListener('click',async()=>{
 /* ================= 画像生成 ================= */
 let latestGeneratedImageId=null;
 let latestGeneratedObjectUrl=null;
-const IMAGE_MODEL_DEFAULT='gpt-image-2.6-flare';
+const IMAGE_MODEL_DEFAULT='gpt-image-2.5-flare';
 let editBase=null; /* 修正モードの元イラスト {id,blob,url,rootPrompt,editHistory,size} */
 function setEditModeUi(){
   const on=!!editBase;
@@ -2173,6 +2179,7 @@ function setEditModeUi(){
     ?'例：マフラーを白にして。みいの表情をもう少し照れた感じに。'
     :'例：みいとぴこがクリスマスの街を歩いている。二人とも笑顔で、夜のイルミネーションがきらきらしている。';
   $('btnGenerateImage').textContent=on?'✏️ この内容で直す':'🎨 イラストを生成する';
+  $('expandRow').style.display=on?'none':'flex'; $('expandHint').style.display=on?'none':'block';
   if(on){
     $('editBaseImg').src=editBase.url;
     let info='元のプロンプト：\n'+(editBase.rootPrompt||'（記録なし）');
@@ -2237,6 +2244,7 @@ function renderExtras(){
 }
 function openImageGenerate(){
   clearEditBase(); setEditModeUi(); clearExtras(); renderCastList();
+  if(typeof expandUndoText!=='undefined'){ expandUndoText=null; $('btnUndoExpand').style.display='none'; }
   $('imageAutoCoord').checked=store.imageAutoCoord!==false;
   $('imagePairForSingle').checked=store.imagePairForSingle===true;
   $('imageStripReal').checked=store.imageStripReal!==false;
@@ -3009,6 +3017,7 @@ $('btnClearImageForm').addEventListener('click',async()=>{
   $('imagePrompt').value='';
   clearExtras();
   $('imageRealNote').style.display='none';
+  expandUndoText=null; $('btnUndoExpand').style.display='none';
   $('imageGenerateStatus').textContent='';
   updateImageCostEstimate();
   $('imagePrompt').focus();
@@ -4030,6 +4039,66 @@ $('btnGenCopyCoord').addEventListener('click',async()=>{
   const r=genViewerRecord; if(!r||!r.coord) return;
   const text='服装：'+(r.coord.ja||'')+(r.coord.en?'\n'+r.coord.en:'');
   toast(await copyTextToClipboard(text)?'コーデをコピーしました':'コピーできませんでした');
+});
+
+
+/* ================= プロンプトをふくらませる ================= */
+let expandUndoText=null, expandBusy=false;
+async function expandPromptText(raw){
+  const ctx=await collectAllRefs($('imageStyle').value,false);
+  const jpNames=[];
+  const cast=getCast();
+  if(cast.mii) jpNames.push('みい');
+  if(cast.piko) jpNames.push('ぴこ');
+  (ctx.guests||[]).forEach(g=>jpNames.push((g.name||'友達').trim()));
+  const styleLabel={normal:'通常アニメ調',chibiPop:'ちびキャラ（ポップ）',chibiSoft:'ちびキャラ（ふんわり）'}[$('imageStyle').value]||'';
+  const text=[
+    'あなたはイラストの場面を考えるアシスタントです。ユーザーのざっくりしたリクエストを、画像生成AIに伝わりやすい具体的な場面の説明にふくらませてください。',
+    '登場キャラ：'+(jpNames.join('、')||'みい、ぴこ'),
+    styleLabel?'絵柄：'+styleLabel:'',
+    '',
+    'ルール：',
+    '- 日本語で、5〜8行くらいの文章にする。',
+    '- 「誰が」「何をして」「どんな表情・気持ちか」「ほかのキャラはどう反応しているか」「構図（誰が中心か・並び方・カメラの距離）」「場所・季節・時間・天気」「全体の雰囲気」をはっきり書く。',
+    '- リクエストで決まっていないこと（誰が大凶を引いたか、など）は、一番楽しく自然になる形にあなたが決めて、名前で具体的に書く。',
+    '- キャラの髪・瞳・顔・体型などの見た目は書かない。',
+    '- 服装はリクエストに書かれているものだけ残す。書かれていない服は新しく考えない（別の仕組みで考えるため）。',
+    '- 実写や写真の表現は使わない。健全で温かい内容にする。',
+    '- 説明文だけを出力する。前置きや見出し、箇条書きの記号はつけない。',
+    '',
+    'ユーザーのリクエスト：',
+    raw
+  ].filter(s=>s!==null&&s!==undefined).join('\n');
+  const out=await callCheapLLM(text);
+  logHelperCost(out,'expand');
+  const result=String(out.text||'').replace(/```[a-z]*|```/g,'').trim();
+  if(!result) throw new Error('ふくらませた文章が空だったよ');
+  return {text:result,usd:out.usd};
+}
+$('btnExpandPrompt').addEventListener('click',async()=>{
+  if(expandBusy) return;
+  const raw=$('imagePrompt').value.trim();
+  if(!raw){ toast('まず、ざっくり描きたい内容を書いてね'); $('imagePrompt').focus(); return; }
+  expandBusy=true;
+  const btn=$('btnExpandPrompt'); btn.disabled=true; btn.textContent='✨ ふくらませ中…（5〜10秒）';
+  try{
+    const r=await expandPromptText(raw);
+    expandUndoText=raw;
+    $('imagePrompt').value=r.text;
+    $('btnUndoExpand').style.display='block';
+    toast('ふくらませたよ（'+imageUsdText(r.usd)+'）。読んで直してから生成してね');
+    renderImageMonthSummary();
+  }catch(err){
+    toast('ふくらませられなかったよ：'+err.message);
+  }finally{
+    expandBusy=false; btn.disabled=false; btn.textContent='✨ プロンプトをふくらませる';
+  }
+});
+$('btnUndoExpand').addEventListener('click',()=>{
+  if(expandUndoText==null) return;
+  $('imagePrompt').value=expandUndoText; expandUndoText=null;
+  $('btnUndoExpand').style.display='none';
+  toast('元の文章に戻したよ');
 });
 
 </script>
