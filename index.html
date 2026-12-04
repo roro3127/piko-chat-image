@@ -557,6 +557,17 @@ header .title .model{font-size:11px;color:var(--sub)}
       <button class="btn gray" type="button" id="btnResetCommonRule" style="margin-top:6px">共通ルールを初期値に戻す</button>
     </div>
     <div class="field">
+      <label>👗 ファッションの好み</label>
+      <div class="hint" style="margin:0 0 4px">みい</div>
+      <textarea id="fashionMii" style="min-height:90px"></textarea>
+      <div class="hint" style="margin:8px 0 4px">ぴこ</div>
+      <textarea id="fashionPiko" style="min-height:90px"></textarea>
+      <div class="hint" style="margin:8px 0 4px">2人の共通ルール</div>
+      <textarea id="fashionCommon" style="min-height:70px"></textarea>
+      <div class="hint">服の指定がない時に、この好みに合わせて服を選ぶよ。普通の生成・おまかせコーデ・お絵かきチャットに効くよ。プロンプトで服を指定した時は、そっちが優先だよ。</div>
+      <button class="btn gray" type="button" id="btnResetFashion" style="margin-top:6px">ファッションの好みを初期値に戻す</button>
+    </div>
+    <div class="field">
       <label>🖌 通常アニメ調のスタイル設定</label>
       <textarea id="styleNormal" style="min-height:130px" placeholder="通常アニメ調の線・色・塗りの特徴"></textarea>
       <div class="hint">キャラクターの顔や髪型ではなく、線画・塗り・色合いなどの共通ルールを保存します。</div>
@@ -647,6 +658,7 @@ header .title .model{font-size:11px;color:var(--sub)}
         </select>
       </div>
     </div>
+    <label class="em-toggle" style="margin-top:2px"><input type="checkbox" id="imageAutoCoord"><span>👗 おまかせコーデ（服の指定がない時は、2人のコーデを考えてから描く）<br><small style="color:var(--sub)">Claude Haikuが場面とファッションの好みからコーデを考えるよ。1回0.1円もかからないくらい。指定した服はそのまま使うよ。</small></span></label>
     <label class="em-toggle" style="margin-top:2px"><input type="checkbox" id="imageStripReal"><span>🚫 実写っぽい言葉を外してから送る<br><small style="color:var(--sub)">「photorealistic」「RAW photo」「実写」「一眼レフ」など、英語・日本語ほかの写真っぽい言葉を自動で外すよ。外した言葉は生成の時に表示するね。</small></span></label>
     <div class="image-note"><b id="refSendList">送る参考画像：確認中…</b><br>選んだキャラに合わせて参考画像を自動で添付します。OpenAIの画像生成APIを利用するため、通常のチャットとは別にAPI利用料金が発生します。参考画像は生成リクエスト時にOpenAIへ送信されます。</div>
     <div id="imageCostEstimate" style="background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:12px;margin:10px 0 12px">
@@ -683,6 +695,7 @@ header .title .model{font-size:11px;color:var(--sub)}
     <button class="btn ghost" id="btnGenRemake" type="button">🔄 同じプロンプトで作り直す</button>
     <button class="btn ghost" id="btnGenCopyPrompt" type="button">📋 プロンプトをコピー</button>
     <button class="btn ghost" id="btnGenCopyToolPrompt" type="button" style="display:none">📋 画像用のプロンプトをコピー</button>
+    <button class="btn ghost" id="btnGenCopyCoord" type="button" style="display:none">👗 このコーデをコピー（プロンプトに貼って使い回せるよ）</button>
     <button class="btn ghost" id="btnGenEdit" type="button">✏️ このイラストを直す</button>
     <button class="btn ghost" id="btnGenToChat" type="button">💬 チャットに追加</button>
     <button class="btn gray" id="btnGenDelete" type="button">🗑 このイラストを削除</button>
@@ -975,6 +988,7 @@ function migrate(s){
   if(!s.imageCast||typeof s.imageCast!=='object') s.imageCast={mii:true,piko:true,guests:[]};
   if(!Array.isArray(s.imageCast.guests)) s.imageCast.guests=[];
   if(typeof s.imagePairForSingle!=='boolean') s.imagePairForSingle=false;
+  if(typeof s.imageAutoCoord!=='boolean') s.imageAutoCoord=true;
   if(!Array.isArray(s.drawRooms)) s.drawRooms=[];
   if(typeof s.showMsgCost!=='boolean') s.showMsgCost=true;
   if(typeof s.userName!=='string'||!s.userName.trim()) s.userName='みい';
@@ -1966,6 +1980,9 @@ const DEFAULT_COMMON_RULE=`衣装・コーディネートの独立ルール（�
 
 最優先事項：キャラクターの同一性は維持しながら、衣装はシチュエーションに合わせて自由に変化させること。
 このルールは、各スタイル設定の文章や参考画像に書かれた服装・アクセサリーの記述よりも優先する。`;
+const DEFAULT_FASHION_MII=`大人可愛いフェミニンカジュアル。スカート中心で、ニット、ブラウス、カーディガン、ワンピースなど。白、アイボリー、淡いピンク、ラベンダー、ベージュ系。シンプルで女性らしく、フリルや過剰な装飾は避ける。`;
+const DEFAULT_FASHION_PIKO=`きれいめカジュアル・シンプルモード。シャツ、ニット、ジャケット、パーカーなど。黒、白、グレー、ネイビー系。清潔感のあるスマートな着こなしで、野暮ったい服や過度にダボダボした服は避ける。`;
+const DEFAULT_FASHION_COMMON=`季節やシチュエーションに合わせて毎回異なる服装をデザインする。2人の色味や柄をさりげなく合わせ、自然なカップルコーデにする。`;
 const DEFAULT_CHIBI_POP_STYLE=`現代日本のデフォルメイラストスタイル。4頭身のプロポーション、大きな頭とコンパクトな胴体、華奢で細長い手足。
 
 太細の強弱がはっきりした黒い手描き風の線画。外側の輪郭線は太くくっきりと、内側のディテールは細く繊細に描く。均一すぎない、少しラフで個性的な線のタッチ。
@@ -2062,6 +2079,7 @@ async function openImageLibrary(){
   $('styleChibiPop').value=DEFAULT_CHIBI_POP_STYLE;
   $('styleChibiSoft').value=DEFAULT_CHIBI_SOFT_STYLE;
   $('styleCommon').value=DEFAULT_COMMON_RULE;
+  $('fashionMii').value=DEFAULT_FASHION_MII; $('fashionPiko').value=DEFAULT_FASHION_PIKO; $('fashionCommon').value=DEFAULT_FASHION_COMMON;
   $('preferredImageStyle').value='normal';
   $('imageLibraryStatus').textContent='読み込み中…';
   try{
@@ -2071,6 +2089,9 @@ async function openImageLibrary(){
       $('styleChibiPop').value=typeof settings.chibiPop==='string'?settings.chibiPop:(typeof settings.chibi==='string'?settings.chibi:DEFAULT_CHIBI_POP_STYLE);
       $('styleChibiSoft').value=typeof settings.chibiSoft==='string'?settings.chibiSoft:DEFAULT_CHIBI_SOFT_STYLE;
       $('styleCommon').value=typeof settings.common==='string'?settings.common:DEFAULT_COMMON_RULE;
+      $('fashionMii').value=typeof settings.fashionMii==='string'?settings.fashionMii:DEFAULT_FASHION_MII;
+      $('fashionPiko').value=typeof settings.fashionPiko==='string'?settings.fashionPiko:DEFAULT_FASHION_PIKO;
+      $('fashionCommon').value=typeof settings.fashionCommon==='string'?settings.fashionCommon:DEFAULT_FASHION_COMMON;
       $('preferredImageStyle').value=['normal','chibiPop','chibiSoft'].includes(settings.selected)?settings.selected:'normal';
     }
     renderGenGallery();
@@ -2107,6 +2128,11 @@ IMAGE_REF_IDS.forEach(id=>{
     }catch(err){ toast('画像を保存できませんでした：'+err.message); }
   });
 });
+$('btnResetFashion').addEventListener('click',async()=>{
+  if(!await confirmDlg('ファッションの好みを初期値に戻す？\n「スタイル設定を保存」を押すと確定するよ。','戻す')) return;
+  $('fashionMii').value=DEFAULT_FASHION_MII; $('fashionPiko').value=DEFAULT_FASHION_PIKO; $('fashionCommon').value=DEFAULT_FASHION_COMMON;
+  toast('初期値に戻したよ。保存を押してね');
+});
 $('btnResetCommonRule').addEventListener('click',async()=>{
   if(!await confirmDlg('共通ルールを初期値（衣装・コーディネートの独立ルール）に戻す？\n「スタイル設定を保存」を押すと確定するよ。','戻す')) return;
   $('styleCommon').value=DEFAULT_COMMON_RULE;
@@ -2121,6 +2147,9 @@ $('btnSaveImageLibrary').addEventListener('click',async()=>{
       chibiPop:$('styleChibiPop').value.trim()||DEFAULT_CHIBI_POP_STYLE,
       chibiSoft:$('styleChibiSoft').value.trim()||DEFAULT_CHIBI_SOFT_STYLE,
       common:$('styleCommon').value.trim(),
+      fashionMii:$('fashionMii').value.trim(),
+      fashionPiko:$('fashionPiko').value.trim(),
+      fashionCommon:$('fashionCommon').value.trim(),
       selected:$('preferredImageStyle').value,
       updated:Date.now()
     });
@@ -2208,6 +2237,7 @@ function renderExtras(){
 }
 function openImageGenerate(){
   clearEditBase(); setEditModeUi(); clearExtras(); renderCastList();
+  $('imageAutoCoord').checked=store.imageAutoCoord!==false;
   $('imagePairForSingle').checked=store.imagePairForSingle===true;
   $('imageStripReal').checked=store.imageStripReal!==false;
   $('imageRealNote').style.display='none';
@@ -2412,6 +2442,16 @@ function chibiProportionRule(style,styleText,forRedraw){
   return 'CHIBI PROPORTIONS (mandatory): Draw all characters as chibi figures '+ratioText+'. Make the heads large and the bodies and limbs short and rounded, exactly as described in STYLE RULES. Follow every detail of STYLE RULES for proportions, line art, coloring and eyes.'
     +(forRedraw?' Do NOT keep the original body proportions from the first image; shrink them to the chibi ratio. Poses, framing and composition may change as needed to fit the chibi body shape.':'');
 }
+function fashionBlock(ss,names){
+  if(!ss) return '';
+  names=names||['Mii','Piko'];
+  const lines=[];
+  if(names.includes('Mii')&&ss.fashionMii&&ss.fashionMii.trim()) lines.push('Mii (みい): '+ss.fashionMii.trim());
+  if(names.includes('Piko')&&ss.fashionPiko&&ss.fashionPiko.trim()) lines.push('Piko (ぴこ): '+ss.fashionPiko.trim());
+  if(names.length>1&&ss.fashionCommon&&ss.fashionCommon.trim()) lines.push('Together: '+ss.fashionCommon.trim());
+  if(!lines.length) return '';
+  return 'FASHION PREFERENCES (use these when choosing clothes; explicit clothing in the user request has priority). Make outfits stylish and well put together, never plain or frumpy basics:\n'+lines.join('\n');
+}
 function commonRulesBlock(ss){
   const c=ss&&typeof ss.common==='string'?ss.common.trim():'';
   return c?'COMMON RULES (apply to every style; they take priority over the style rules and the reference images regarding clothing and accessories):\n'+c:'';
@@ -2433,6 +2473,8 @@ function buildImagePrompt(userPrompt,styleSettings,style,ctx){
     NO_PHOTO_RULE,
     'STYLE RULES:\n'+styleText,
     commonRulesBlock(styleSettings),
+    fashionBlock(styleSettings,ctx.names),
+    ctx.coord?'OUTFITS FOR THIS PICTURE (designed for this scene; draw exactly these clothes unless the user request says otherwise):\n'+ctx.coord:'',
     chibiProportionRule(style,styleText,false),
     'USER SCENE REQUEST:\n'+userPrompt,
     NO_PHOTO_FINAL
@@ -2452,6 +2494,7 @@ function buildEditPrompt(instruction,styleSettings,style,ctx,restyle){
     NO_PHOTO_RULE,
     'STYLE RULES:\n'+styleText,
     commonRulesBlock(styleSettings),
+    (function(){ const f=fashionBlock(styleSettings,ctx.names); return f?'(Only if the requested change involves clothing) '+f:''; })(),
     restyle?chibiProportionRule(style,styleText,true):'',
     instruction?'REQUESTED CHANGE:\n'+instruction:'',
     NO_PHOTO_FINAL
@@ -2584,11 +2627,29 @@ $('btnGenerateImage').addEventListener('click',async()=>{
       normal:typeof settings.normal==='string'?settings.normal:DEFAULT_NORMAL_STYLE,
       chibiPop:typeof settings.chibiPop==='string'?settings.chibiPop:DEFAULT_CHIBI_POP_STYLE,
       chibiSoft:typeof settings.chibiSoft==='string'?settings.chibiSoft:DEFAULT_CHIBI_SOFT_STYLE,
-      common:typeof settings.common==='string'?settings.common:DEFAULT_COMMON_RULE
+      common:typeof settings.common==='string'?settings.common:DEFAULT_COMMON_RULE,
+      fashionMii:typeof settings.fashionMii==='string'?settings.fashionMii:DEFAULT_FASHION_MII,
+      fashionPiko:typeof settings.fashionPiko==='string'?settings.fashionPiko:DEFAULT_FASHION_PIKO,
+      fashionCommon:typeof settings.fashionCommon==='string'?settings.fashionCommon:DEFAULT_FASHION_COMMON
     };
     const ctx=await collectAllRefs(style,!(editing&&!$('editUseRefs').checked));
     const refs=ctx.refs;
     if(!ctx.names.length) throw new Error('登場するキャラを1人以上選んでね');
+    let coordInfo=null;
+    if(!editing&&$('imageAutoCoord').checked){
+      $('imageGenerateStatus').textContent='👗 2人のコーデを考えています…';
+      try{
+        coordInfo=await designCoord(sendPrompt,styleSettings,ctx,extraRefs);
+        ctx.coord=coordInfo.en;
+        const prev=$('imageRealNote').style.display==='block'?$('imageRealNote').textContent+'\n':'';
+        $('imageRealNote').textContent=prev+'👗 今回のコーデ：'+coordInfo.ja;
+        $('imageRealNote').style.display='block';
+      }catch(e){
+        const prev=$('imageRealNote').style.display==='block'?$('imageRealNote').textContent+'\n':'';
+        $('imageRealNote').textContent=prev+'👗 おまかせコーデは今回お休みしたよ（'+e.message+'）';
+        $('imageRealNote').style.display='block';
+      }
+    }
     const fullPrompt=editing?buildEditPrompt(sendPrompt,styleSettings,style,ctx,restyle):buildImagePrompt(sendPrompt,styleSettings,style,ctx);
     // 選択欄の値を文字列として確定し、空値や未取得時は既定モデルを使う
     const selectedModel=$('imageModel') ? $('imageModel').value : '';
@@ -2686,7 +2747,7 @@ $('btnGenerateImage').addEventListener('click',async()=>{
     const styleLabel={normal:'通常アニメ調',chibiPop:'ちびキャラ① ポップ',chibiSoft:'ちびキャラ② ふんわり'}[style]||style;
     const editNote=restyle?('絵柄を「'+styleLabel+'」に描き直し'+(prompt?'：'+prompt:'')):prompt;
     const editHistory=editing?editing.editHistory.concat([editNote]):[];
-    const record={id,blob,type:'image/png',prompt:rootPrompt,rootPrompt,editHistory,parentId:editing?editing.id:null,model,size,quality,style,created:createdAt,cost,toolPrompt:fullPrompt};
+    const record={id,blob,type:'image/png',prompt:rootPrompt,rootPrompt,editHistory,parentId:editing?editing.id:null,model,size,quality,style,created:createdAt,cost,toolPrompt:fullPrompt,coord:coordInfo?{ja:coordInfo.ja,en:coordInfo.en}:null};
     await imageDbPut('generated',record);
     if(cost){
       store.imageUsage=store.imageUsage||[];
@@ -2842,7 +2903,9 @@ function openGenViewer(r){
     ptxt=root?'描きたい内容：\n'+root:'（描きたい内容の記録はありません）';
     if(hist.length) ptxt+='\n\n修正内容：\n'+hist.map((h,i)=>(i+1)+'. '+h).join('\n');
   }
+  if(r.coord&&r.coord.ja) ptxt+='\n\n👗 おまかせコーデ：\n'+r.coord.ja;
   $('genViewerPrompt').textContent=ptxt;
+  $('btnGenCopyCoord').style.display=(r.coord&&(r.coord.ja||r.coord.en))?'block':'none';
   const tp=r.toolPrompt||'';
   $('genViewerToolPrompt').style.display=tp?'block':'none';
   $('genViewerToolPrompt').textContent=tp?'画像用のプロンプト'+(r.toolPromptRebuilt?'（今の設定で組み立て直したもの）':'')+'：\n'+tp:'';
@@ -2951,6 +3014,7 @@ $('btnClearImageForm').addEventListener('click',async()=>{
   $('imagePrompt').focus();
   toast('クリアしました');
 });
+$('imageAutoCoord').addEventListener('change',()=>{ store.imageAutoCoord=$('imageAutoCoord').checked; save(); });
 $('imagePairForSingle').addEventListener('change',()=>{ store.imagePairForSingle=$('imagePairForSingle').checked; save(); updateImageCostEstimate(); });
 $('imageStripReal').addEventListener('change',()=>{ store.imageStripReal=$('imageStripReal').checked; save(); });
 $('btnEditGenerated').addEventListener('click',()=>{ if(latestGeneratedImageId) enterEditMode(latestGeneratedImageId); });
@@ -3429,7 +3493,10 @@ async function loadStyleSettings(){
     normal:typeof settings.normal==='string'?settings.normal:DEFAULT_NORMAL_STYLE,
     chibiPop:typeof settings.chibiPop==='string'?settings.chibiPop:DEFAULT_CHIBI_POP_STYLE,
     chibiSoft:typeof settings.chibiSoft==='string'?settings.chibiSoft:DEFAULT_CHIBI_SOFT_STYLE,
-    common:typeof settings.common==='string'?settings.common:DEFAULT_COMMON_RULE
+    common:typeof settings.common==='string'?settings.common:DEFAULT_COMMON_RULE,
+    fashionMii:typeof settings.fashionMii==='string'?settings.fashionMii:DEFAULT_FASHION_MII,
+    fashionPiko:typeof settings.fashionPiko==='string'?settings.fashionPiko:DEFAULT_FASHION_PIKO,
+    fashionCommon:typeof settings.fashionCommon==='string'?settings.fashionCommon:DEFAULT_FASHION_COMMON
   };
 }
 function buildDrawInstructions(room,ctx,ss){
@@ -3466,6 +3533,8 @@ function buildDrawInstructions(room,ctx,ss){
     'All characters must be drawn in ONE consistent art style (the selected STYLE RULES), even if their reference images use different art styles. Reference images are for identity only (face, hair, eye color, body type); do not copy their outfits or accessories unless the user asks.',
     NO_PHOTO_RULE,
     commonRulesBlock(ss),
+    fashionBlock(ss,ctx.names),
+    '- If the user does not specify clothes, first design a stylish, coordinated couple outfit that fits the scene, season and place and follows FASHION PREFERENCES (shared color palette or a subtle matching item, never plain basics). Describe each character\'s outfit in detail in the image prompt. In continuations keep the previous outfits unless asked.',
     '=== STYLE RULES ===\n'+styleBlocks
   ].filter(Boolean).join('\n');
 }
@@ -3884,6 +3953,83 @@ $('btnGenBuildToolPrompt').addEventListener('click',async()=>{
     if($('imageLibraryPanel').classList.contains('open')) renderGenGallery();
     toast('画像用のプロンプトを作ったよ');
   }catch(err){ toast('作れませんでした：'+err.message); }
+});
+
+
+/* ================= おまかせコーデ ================= */
+async function callCheapLLM(text){
+  const claudeKey=keyOf('anthropic'), openaiKey=keyOf('openai');
+  let lastErr=null;
+  if(claudeKey){
+    try{
+      const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{
+        'Content-Type':'application/json','x-api-key':claudeKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+        body:JSON.stringify({model:CONVERT_CLAUDE_MODEL,max_tokens:1200,messages:[{role:'user',content:text}]})});
+      const data=await res.json().catch(()=>({}));
+      if(!res.ok) throw new Error((data.error&&data.error.message)||('HTTP '+res.status));
+      const out=(data.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('');
+      const ui=Number(data.usage&&data.usage.input_tokens)||0, uo=Number(data.usage&&data.usage.output_tokens)||0;
+      return {text:out,usd:calcUsd('anthropic::'+CONVERT_CLAUDE_MODEL,ui,uo)||0,inTok:ui,outTok:uo,prov:'anthropic',model:CONVERT_CLAUDE_MODEL};
+    }catch(e){ lastErr=e; }
+  }
+  if(openaiKey){
+    const res=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+openaiKey},
+      body:JSON.stringify({model:CONVERT_OPENAI_MODEL,messages:[{role:'user',content:text}]})});
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok) throw new Error((data.error&&data.error.message)||('HTTP '+res.status));
+    const out=data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content||'';
+    const ui=Number(data.usage&&data.usage.prompt_tokens)||0, uo=Number(data.usage&&data.usage.completion_tokens)||0;
+    return {text:out,usd:calcUsd('openai::'+CONVERT_OPENAI_MODEL,ui,uo)||0,inTok:ui,outTok:uo,prov:'openai',model:CONVERT_OPENAI_MODEL};
+  }
+  throw lastErr||new Error('ClaudeかOpenAIのAPIキーがないよ');
+}
+function logHelperCost(out,via){
+  store.usage=store.usage||{inTok:0,outTok:0,usd:0};
+  store.usage.usd+=out.usd; store.usage.inTok+=out.inTok; store.usage.outTok+=out.outTok;
+  store.usageByProv=store.usageByProv||{};
+  const pu=store.usageByProv[out.prov]=store.usageByProv[out.prov]||{inTok:0,outTok:0,usd:0};
+  pu.usd+=out.usd; pu.inTok+=out.inTok; pu.outTok+=out.outTok;
+  store.imageUsage=store.imageUsage||[];
+  store.imageUsage.push({ts:Date.now(),id:null,kind:'chat',via,model:out.model,usd:out.usd,textIn:out.inTok,imageIn:0,out:out.outTok});
+  save();
+}
+async function designCoord(request,ss,ctx,extras){
+  const names=ctx.names||[];
+  const prefs=fashionBlock(ss,names)||'(no saved preferences; choose stylish outfits that suit each character)';
+  const guestLines=(ctx.guests||[]).map(g=>'- '+(g.name||'Friend')+(g.memo?': '+g.memo:'')).join('\n');
+  const outfitRefs=(extras||[]).filter(x=>x.kind==='outfit').map(x=>'- An outfit reference image is attached'+(x.memo?' (note: '+x.memo+')':''));
+  const text=[
+    'You are a fashion stylist for an anime illustration. Design the clothes for THIS scene.',
+    'Characters: '+names.join(', '),
+    guestLines?'Friend characters:\n'+guestLines:'',
+    prefs,
+    outfitRefs.length?'Outfit reference images:\n'+outfitRefs.join('\n')+'\nFor the character the reference is meant for, write exactly "as shown in the outfit reference image" and coordinate the others with it.':'',
+    'Scene request from the user (any language):\n'+request,
+    '',
+    'Rules:',
+    '- Fit the season, place, time of day and activity of the scene (e.g. yukata for an onsen trip, warm coats on a snowy night, pajamas at bedtime).',
+    '- Make the outfits fashionable and coordinated as a couple: a shared color palette or one subtle matching element. Never plain, frumpy basics.',
+    '- If the request already specifies clothing for a character, keep it exactly and only complete what is missing.',
+    '- Describe concrete items, colors and materials, plus accessories if they fit the scene. Do not describe hair, eyes, faces or bodies.',
+    '- Keep it wholesome and appropriate.',
+    '',
+    'Return ONLY JSON (no code fences): {"outfits":{"<character name exactly as listed>":"English description in one or two sentences"},"summary_ja":"日本語で2人（全員）のコーデを1〜3文で説明"}'
+  ].filter(Boolean).join('\n');
+  const out=await callCheapLLM(text);
+  logHelperCost(out,'coord');
+  const t=String(out.text||'').replace(/```json|```/g,'');
+  const a=t.indexOf('{'), b=t.lastIndexOf('}');
+  if(a<0||b<=a) throw new Error('コーデを読み取れなかったよ');
+  const o=JSON.parse(t.slice(a,b+1));
+  const outfits=o.outfits&&typeof o.outfits==='object'?o.outfits:{};
+  const en=Object.entries(outfits).filter(([k,v])=>v).map(([k,v])=>k+': '+String(v).trim()).join('\n');
+  if(!en) throw new Error('コーデが空だったよ');
+  return {en,ja:String(o.summary_ja||'').trim()||en,usd:out.usd};
+}
+$('btnGenCopyCoord').addEventListener('click',async()=>{
+  const r=genViewerRecord; if(!r||!r.coord) return;
+  const text='服装：'+(r.coord.ja||'')+(r.coord.en?'\n'+r.coord.en:'');
+  toast(await copyTextToClipboard(text)?'コーデをコピーしました':'コピーできませんでした');
 });
 
 </script>
