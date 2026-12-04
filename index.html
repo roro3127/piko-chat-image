@@ -2450,12 +2450,13 @@ function chibiProportionRule(style,styleText,forRedraw){
   return 'CHIBI PROPORTIONS (mandatory): Draw all characters as chibi figures '+ratioText+'. Make the heads large and the bodies and limbs short and rounded, exactly as described in STYLE RULES. Follow every detail of STYLE RULES for proportions, line art, coloring and eyes.'
     +(forRedraw?' Do NOT keep the original body proportions from the first image; shrink them to the chibi ratio. Poses, framing and composition may change as needed to fit the chibi body shape.':'');
 }
-function fashionBlock(ss,names){
+function fashionBlock(ss,names,guests){
   if(!ss) return '';
   names=names||['Mii','Piko'];
   const lines=[];
   if(names.includes('Mii')&&ss.fashionMii&&ss.fashionMii.trim()) lines.push('Mii (みい): '+ss.fashionMii.trim());
   if(names.includes('Piko')&&ss.fashionPiko&&ss.fashionPiko.trim()) lines.push('Piko (ぴこ): '+ss.fashionPiko.trim());
+  (guests||[]).forEach(g=>{ if(g&&g.fashion&&String(g.fashion).trim()) lines.push((g.name||'Friend').trim()+': '+String(g.fashion).trim()); });
   if(names.length>1&&ss.fashionCommon&&ss.fashionCommon.trim()) lines.push('Together: '+ss.fashionCommon.trim());
   if(!lines.length) return '';
   return 'FASHION PREFERENCES (use these when choosing clothes; explicit clothing in the user request has priority). Make outfits stylish and well put together, never plain or frumpy basics:\n'+lines.join('\n');
@@ -2481,7 +2482,7 @@ function buildImagePrompt(userPrompt,styleSettings,style,ctx){
     NO_PHOTO_RULE,
     'STYLE RULES:\n'+styleText,
     commonRulesBlock(styleSettings),
-    fashionBlock(styleSettings,ctx.names),
+    fashionBlock(styleSettings,ctx.names,ctx.guests),
     ctx.coord?'OUTFITS FOR THIS PICTURE (designed for this scene; draw exactly these clothes unless the user request says otherwise):\n'+ctx.coord:'',
     chibiProportionRule(style,styleText,false),
     'USER SCENE REQUEST:\n'+userPrompt,
@@ -2502,7 +2503,7 @@ function buildEditPrompt(instruction,styleSettings,style,ctx,restyle){
     NO_PHOTO_RULE,
     'STYLE RULES:\n'+styleText,
     commonRulesBlock(styleSettings),
-    (function(){ const f=fashionBlock(styleSettings,ctx.names); return f?'(Only if the requested change involves clothing) '+f:''; })(),
+    (function(){ const f=fashionBlock(styleSettings,ctx.names,ctx.guests); return f?'(Only if the requested change involves clothing) '+f:''; })(),
     restyle?chibiProportionRule(style,styleText,true):'',
     instruction?'REQUESTED CHANGE:\n'+instruction:'',
     NO_PHOTO_FINAL
@@ -3060,7 +3061,8 @@ async function renderGuests(){
   guests.forEach(g=>{
     const card=document.createElement('div'); card.className='guest-card';
     const name=document.createElement('input'); name.type='text'; name.placeholder='名前（例：ゆずちゃん）'; name.value=g.name||'';
-    const memo=document.createElement('textarea'); memo.placeholder='見た目のメモ（任意。例：黒髪ショート、青い瞳、身長160cmくらい）'; memo.value=g.memo||'';
+    const memo=document.createElement('textarea'); memo.placeholder='見た目のメモ（任意。例：黒髪ショート、青い瞳、身長160cmくらい）※服はここに書かないでね'; memo.value=g.memo||'';
+    const fashion=document.createElement('textarea'); fashion.placeholder='👗 ファッションの好み（任意。例：ボーイッシュ、パンツスタイル、くすみカラー）'; fashion.value=g.fashion||'';
     const slots=document.createElement('div'); slots.className='guest-slots';
     [0,1].forEach(i=>{
       const im=(g.images||[])[i];
@@ -3086,10 +3088,10 @@ async function renderGuests(){
       slots.appendChild(slot);
     });
     const acts=document.createElement('div'); acts.className='guest-actions';
-    const saveBtn=document.createElement('button'); saveBtn.type='button'; saveBtn.className='btn ghost'; saveBtn.textContent='名前・メモを保存';
+    const saveBtn=document.createElement('button'); saveBtn.type='button'; saveBtn.className='btn ghost'; saveBtn.textContent='名前・メモ・好みを保存';
     saveBtn.addEventListener('click',async()=>{
       const cur=await imageDbGet('guests',g.id); if(!cur) return;
-      cur.name=name.value.trim()||'友達'; cur.memo=memo.value.trim(); cur.updated=Date.now();
+      cur.name=name.value.trim()||'友達'; cur.memo=memo.value.trim(); cur.fashion=fashion.value.trim(); cur.updated=Date.now();
       await imageDbPut('guests',cur); renderGuests(); toast('保存しました');
     });
     const delBtn=document.createElement('button'); delBtn.type='button'; delBtn.className='btn gray'; delBtn.textContent='このキャラを削除';
@@ -3100,7 +3102,7 @@ async function renderGuests(){
       renderGuests(); toast('削除しました');
     });
     acts.appendChild(saveBtn); acts.appendChild(delBtn);
-    card.appendChild(name); card.appendChild(memo); card.appendChild(slots); card.appendChild(acts);
+    card.appendChild(name); card.appendChild(memo); card.appendChild(fashion); card.appendChild(slots); card.appendChild(acts);
     wrap.appendChild(card);
   });
   $('btnAddGuest').style.display=guests.length>=MAX_GUESTS?'none':'block';
@@ -3542,7 +3544,7 @@ function buildDrawInstructions(room,ctx,ss){
     'All characters must be drawn in ONE consistent art style (the selected STYLE RULES), even if their reference images use different art styles. Reference images are for identity only (face, hair, eye color, body type); do not copy their outfits or accessories unless the user asks.',
     NO_PHOTO_RULE,
     commonRulesBlock(ss),
-    fashionBlock(ss,ctx.names),
+    fashionBlock(ss,ctx.names,ctx.guests),
     '- If the user does not specify clothes, first design a stylish, coordinated couple outfit that fits the scene, season and place and follows FASHION PREFERENCES (shared color palette or a subtle matching item, never plain basics). Describe each character\'s outfit in detail in the image prompt. In continuations keep the previous outfits unless asked.',
     '=== STYLE RULES ===\n'+styleBlocks
   ].filter(Boolean).join('\n');
@@ -4004,7 +4006,7 @@ function logHelperCost(out,via){
 }
 async function designCoord(request,ss,ctx,extras){
   const names=ctx.names||[];
-  const prefs=fashionBlock(ss,names)||'(no saved preferences; choose stylish outfits that suit each character)';
+  const prefs=fashionBlock(ss,names,ctx.guests)||'(no saved preferences; choose stylish outfits that suit each character)';
   const guestLines=(ctx.guests||[]).map(g=>'- '+(g.name||'Friend')+(g.memo?': '+g.memo:'')).join('\n');
   const outfitRefs=(extras||[]).filter(x=>x.kind==='outfit').map(x=>'- An outfit reference image is attached'+(x.memo?' (note: '+x.memo+')':''));
   const text=[
