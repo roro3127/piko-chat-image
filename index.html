@@ -2463,7 +2463,7 @@ function fashionBlock(ss,names,guests){
 }
 function commonRulesBlock(ss){
   const c=ss&&typeof ss.common==='string'?ss.common.trim():'';
-  return c?'COMMON RULES (apply to every style; they take priority over the style rules and the reference images regarding clothing and accessories):\n'+c:'';
+  return c?'COMMON RULES (apply to every style; they take priority over the style rules and the reference images regarding clothing and accessories. If the user request explicitly specifies something different, follow the user request):\n'+c:'';
 }
 const NO_PHOTO_RULE='IMPORTANT: The output must be a 2D anime illustration, never a photograph and never a photorealistic or 3D render. If the request mentions photography, cameras, lenses, film, realistic skin or similar terms in any language, treat them only as hints for composition, pose, lighting, outfit and background, and draw everything in the selected 2D illustration style.';
 const NO_PHOTO_FINAL='FINAL REMINDER: Draw this as a 2D anime illustration in the style described above. Not a photo.';
@@ -4063,6 +4063,9 @@ async function expandPromptText(raw){
     '- 日本語で、5〜8行くらいの文章にする。',
     '- 「誰が」「何をして」「どんな表情・気持ちか」「ほかのキャラはどう反応しているか」「構図（誰が中心か・並び方・カメラの距離）」「場所・季節・時間・天気」「全体の雰囲気」をはっきり書く。',
     '- リクエストで決まっていないこと（誰が大凶を引いたか、など）は、一番楽しく自然になる形にあなたが決めて、名前で具体的に書く。',
+    '- 表情と目線は、キャラごとに必ず具体的に書く。「目を開けているか閉じているか（伏し目・ウインクなども）」「目線がどこを向いているか（相手・カメラ・遠く・手元など）」「頬の赤らみなどの気持ちの表れ」をはっきり書く。',
+    '- キス・抱きしめ合う・眠る・うっとりする場面では、目を閉じる（または伏し目）にする。照れている時は頬を赤らめ、見つめ合う時は目線を相手に向ける。全員が同じ表情やカメラ目線にならないように描き分ける。',
+    '- リクエストに表情・目・目線の指定がある時は、その指定をそのまま守る（上の決まりより優先）。',
     '- キャラの髪・瞳・顔・体型などの見た目は書かない。',
     '- 服装はリクエストに書かれているものだけ残す。書かれていない服は新しく考えない（別の仕組みで考えるため）。',
     '- 実写や写真の表現は使わない。健全で温かい内容にする。',
