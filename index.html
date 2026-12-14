@@ -2283,8 +2283,8 @@ function renderExtras(){
     const sel=document.createElement('select');
     Object.entries(EXTRA_KINDS).forEach(([k,v])=>{ const o=document.createElement('option'); o.value=k; o.textContent=v; sel.appendChild(o); });
     sel.value=x.kind;
-    sel.addEventListener('change',()=>{ x.kind=sel.value; });
-    const memo=document.createElement('input'); memo.type='text'; memo.placeholder='メモ（例：この服をみいに着せて）'; memo.value=x.memo||'';
+    const memo=document.createElement('input'); memo.type='text'; memo.placeholder=EXTRA_MEMO_PH[x.kind]||EXTRA_MEMO_PH._; memo.value=x.memo||'';
+    sel.addEventListener('change',()=>{ x.kind=sel.value; memo.placeholder=EXTRA_MEMO_PH[x.kind]||EXTRA_MEMO_PH._; });
     memo.addEventListener('input',()=>{ x.memo=memo.value.trim(); });
     body.appendChild(sel); body.appendChild(memo);
     const del=document.createElement('button'); del.type='button'; del.className='ex-del'; del.textContent='✕';
@@ -2322,7 +2322,11 @@ function base64ToBlob(base64,mime){
 }
 /* ---- 登場キャラ・友達・今回だけの資料 ---- */
 const MAX_GUESTS=5, MAX_EXTRAS=3, MAX_SEND_IMAGES=16;
-const EXTRA_KINDS={outfit:'服装',place:'場所・背景',item:'食べ物・小物',pose:'ポーズ',other:'その他'};
+const EXTRA_KINDS={other:'その他',character:'登場キャラ（人・動物）',outfit:'服装',place:'場所・背景',item:'食べ物・小物',pose:'ポーズ'};
+const EXTRA_MEMO_PH={character:'名前（例：おじいちゃん（人）、武田（カピバラ））',_:'メモ（例：この服をみいに着せて）'};
+function characterRefRule(names){
+  return 'CHARACTER reference: draw '+(names?'the character(s) "'+names+'"':'the main character')+' shown in this image as part of the cast. Use only their identity (face, hair, body type, species, fur and markings). Ignore any other people, thought bubbles, speech bubbles, captions and text in this image. Their clothing may change to fit the scene.';
+}
 let extraRefs=[]; /* {id,blob,name,kind,memo,url} 保存しない */
 async function loadGuests(){
   try{ return (await imageDbGetAll('guests')).filter(g=>g&&g.id).sort((a,b)=>(a.created||0)-(b.created||0)); }
@@ -2403,7 +2407,13 @@ async function collectAllRefs(style,includeMain,castOverride,extrasOverride){
         label:'reference of the character "'+nm+'". Identity reference only (face, hair, eye color, body type). Do not copy the outfit or accessories shown in it unless the user asks. Draw '+nm+' in the SAME art style as the rest of the picture (STYLE RULES), NOT in the art style of this image.'});
     });
   });
+  const extraChars=[];
   const extras=(extrasOverride||extraRefs).map(x=>{
+    if(x.kind==='character'){
+      const nm=(x.memo||'').trim();
+      extraChars.push(nm||'the character in the attached character reference');
+      return {id:'extra',jp:'資料（登場キャラ'+(nm?'：'+nm:'')+'）',blob:x.blob,name:x.name,label:characterRefRule(nm)+' Even if it is a photo, draw everything as a 2D illustration.'};
+    }
     const kindRule={
       outfit:'OUTFIT reference. Use only the clothing design, colors and details. Do not copy the person, face or body shown in it.',
       place:'LOCATION / BACKGROUND reference. Use the place, scenery and atmosphere for the background.',
@@ -2425,17 +2435,21 @@ async function collectAllRefs(style,includeMain,castOverride,extrasOverride){
     all=all.slice(0,MAX_SEND_IMAGES-1);
     notes.push('送れる画像の上限を超えたので、一部の資料を送らなかったよ');
   }
-  return {refs:all,names,guests,notes};
+  return {refs:all,names,guests,notes,extraChars};
 }
-function castPromptLines(names,guests){
+function castPromptLines(names,guests,extraChars){
+  extraChars=extraChars||[];
   const lines=[];
   const hasMii=names.includes('Mii'), hasPiko=names.includes('Piko');
   if(hasPiko) lines.push('Piko (ぴこ): pale silver-white hair, reddish red eyes, slim build, not muscular, adult, 172 cm.');
   if(hasMii) lines.push('Mii (みい): light blonde long wavy hair, purple eyes, adult, 155 cm.');
   if(hasMii&&hasPiko) lines.push('Their height difference is 17 cm.');
   guests.forEach(g=>{ const nm=(g.name||'Friend').trim(); lines.push(nm+': '+(g.memo&&g.memo.trim()?g.memo.trim():'see the reference image of '+nm+'.')); });
-  if(!names.length) return '';
-  return 'CHARACTERS TO DRAW (draw ONLY these characters, do not add other main characters): '+names.join(', ')+'.\n'+lines.join('\n');
+  extraChars.forEach(nm=>lines.push(nm+': see the attached CHARACTER reference image.'));
+  if(!names.length&&!extraChars.length) return '';
+  const all=names.concat(extraChars);
+  return 'CHARACTERS TO DRAW: '+all.join(', ')+'. Characters that the user request names (people or animals) are also part of the cast.\n'+lines.join('\n')
+    +'\nHEADCOUNT RULE: draw each character exactly ONCE. Never draw the same character twice, and do not add any other main characters or look-alikes. Do not turn people from reference images, thought bubbles or posters into extra characters. Exception: if the user request explicitly asks for several copies of a character (e.g. 「みいが5人」, many chibi Miis, clones), follow the request.';
 }
 function attachedImagesText(refs,offset){
   if(!refs.length) return '';
@@ -2559,7 +2573,7 @@ function buildImagePrompt(userPrompt,styleSettings,style,ctx){
       ?'Use the attached identity references to preserve each character\'s face, hair and eye color. Body proportions must follow CHIBI PROPORTIONS below, not the references.'
       :'Use the attached identity references to preserve each character\'s face, hair, eye color, body proportions and visual consistency. Do not copy the outfits or accessories shown in the references; choose clothing as described in COMMON RULES and the user request.'):'',
     attachedImagesText(ctx.refs,0),
-    castPromptLines(ctx.names,ctx.guests),
+    castPromptLines(ctx.names,ctx.guests,ctx.extraChars),
     'All characters must be drawn in ONE consistent art style (STYLE RULES), even if their reference images use different art styles.',
     NO_PHOTO_RULE,
     'STYLE RULES:\n'+styleText,
@@ -2580,7 +2594,7 @@ function buildEditPrompt(instruction,styleSettings,style,ctx,restyle){
       ?'Redraw the first image in the NEW art style described in STYLE RULES. Keep the same scene, characters, expressions, outfits, props and background, but change the body proportions, line art and coloring to match the new style.'+(instruction?' Also apply the requested change below.':'')
       :'Apply ONLY the requested change below. Keep everything else the same as the first image: composition, framing, poses, characters, outfits, background, lighting, colors and art style.',
     ctx.refs.length?attachedImagesText(ctx.refs,1)+'\nUse identity references only to keep each character consistent. Do not copy their composition, poses or backgrounds unless the requested change asks for it.':'',
-    castPromptLines(ctx.names,ctx.guests),
+    castPromptLines(ctx.names,ctx.guests,ctx.extraChars),
     'All characters must be drawn in ONE consistent art style (STYLE RULES), even if their reference images use different art styles.',
     NO_PHOTO_RULE,
     'STYLE RULES:\n'+styleText,
@@ -3223,7 +3237,7 @@ $('extraFile').addEventListener('change',e=>{
   if(!file.type.startsWith('image/')){ toast('画像ファイルを選んでね'); return; }
   if(file.size>15*1024*1024){ toast('画像は15MB以下にしてね'); return; }
   if(extraRefs.length>=MAX_EXTRAS){ toast('資料は3枚までだよ'); return; }
-  extraRefs.push({id:'ex_'+uid(),blob:file,name:file.name||'資料',kind:'outfit',memo:'',url:URL.createObjectURL(file)});
+  extraRefs.push({id:'ex_'+uid(),blob:file,name:file.name||'資料',kind:'other',memo:'',url:URL.createObjectURL(file)});
   renderExtras(); updateImageCostEstimate();
 });
 
@@ -3666,8 +3680,8 @@ function renderDrawAttach(){
     const body=document.createElement('div'); body.className='ex-body';
     const sel=document.createElement('select');
     Object.entries(EXTRA_KINDS).forEach(([k,v])=>{ const o=document.createElement('option'); o.value=k; o.textContent=v; sel.appendChild(o); });
-    sel.value=x.kind; sel.addEventListener('change',()=>{ x.kind=sel.value; });
-    const memo=document.createElement('input'); memo.type='text'; memo.placeholder='メモ（例：この服をみいに着せて）'; memo.value=x.memo||'';
+    const memo=document.createElement('input'); memo.type='text'; memo.placeholder=EXTRA_MEMO_PH[x.kind]||EXTRA_MEMO_PH._; memo.value=x.memo||'';
+    sel.value=x.kind; sel.addEventListener('change',()=>{ x.kind=sel.value; memo.placeholder=EXTRA_MEMO_PH[x.kind]||EXTRA_MEMO_PH._; });
     memo.addEventListener('input',()=>{ x.memo=memo.value.trim(); });
     body.appendChild(sel); body.appendChild(memo);
     const del=document.createElement('button'); del.type='button'; del.className='ex-del'; del.textContent='✕';
@@ -3685,7 +3699,7 @@ $('drawAttachFile').addEventListener('change',e=>{
   if(!file) return;
   if(!file.type.startsWith('image/')){ toast('画像ファイルを選んでね'); return; }
   if(file.size>15*1024*1024){ toast('画像は15MB以下にしてね'); return; }
-  drawAttachRefs.push({id:'dx_'+uid(),blob:file,name:file.name||'資料',kind:'outfit',memo:'',url:URL.createObjectURL(file)});
+  drawAttachRefs.push({id:'dx_'+uid(),blob:file,name:file.name||'資料',kind:'other',memo:'',url:URL.createObjectURL(file)});
   renderDrawAttach();
 });
 
@@ -3735,7 +3749,7 @@ function buildDrawInstructions(room,ctx,ss){
     '- After drawing, add one or two short sentences in Japanese about the picture. Do not paste the English prompt into your reply.',
     '- The user cannot change the image size by chat. If they ask for another size, tell them to change it in the room settings (⚙️).',
     'CURRENT SETTINGS: style = '+DRAW_STYLE_LABELS[room.style]+' ('+room.style+'), size = '+(DRAW_SIZE_LABELS[room.size]||room.size)+'.',
-    castPromptLines(ctx.names,ctx.guests),
+    castPromptLines(ctx.names,ctx.guests,ctx.extraChars),
     'All characters must be drawn in ONE consistent art style (the selected STYLE RULES), even if their reference images use different art styles. Reference images are for identity only (face, hair, eye color, body type); do not copy their outfits or accessories unless the user asks.',
     NO_PHOTO_RULE,
     commonRulesBlock(ss),
@@ -3839,13 +3853,14 @@ async function drawSendTurn(room,text,attaches,apiKey,isRetry){
     }
   }
   for(const x of attaches){
-    const rule={outfit:'OUTFIT reference. Use only the clothing design, colors and details. Do not copy the person, face or body shown in it.',
+    const rule={character:characterRefRule((x.memo||'').trim()),
+      outfit:'OUTFIT reference. Use only the clothing design, colors and details. Do not copy the person, face or body shown in it.',
       place:'LOCATION / BACKGROUND reference. Use the place, scenery and atmosphere for the background.',
       item:'FOOD / PROP reference. Include this item in the picture.',
       pose:'POSE reference. Use only the pose and gesture. Do not copy the person, face, body or clothes shown in it.',
       other:'additional reference material.'}[x.kind]||'additional reference material.';
     const p=await prepareRefForSend(x);
-    content.push({type:'input_text',text:'Attached by the user: '+rule+(x.memo?' Note from the user: '+x.memo:'')+' Even if it is a photo, draw everything as a 2D illustration.'});
+    content.push({type:'input_text',text:'Attached by the user: '+rule+(x.memo&&x.kind!=='character'?' Note from the user: '+x.memo:'')+(x.kind==='character'?' Add them to the cast; each character still appears exactly once.':'')+' Even if it is a photo, draw everything as a 2D illustration.'});
     content.push({type:'input_image',image_url:await blobToDataUrl(p.blob)});
   }
   content.push({type:'input_text',text:text});
@@ -4208,7 +4223,7 @@ async function designCoord(request,ss,ctx,extras){
   const outfitRefs=(extras||[]).filter(x=>x.kind==='outfit').map(x=>'- An outfit reference image is attached'+(x.memo?' (note: '+x.memo+')':''));
   const text=[
     'You are a fashion stylist for an anime illustration. Design the clothes for THIS scene.',
-    'Characters: '+names.join(', '),
+    'Characters: '+names.concat(ctx.extraChars||[]).join(', '),
     guestLines?'Friend characters:\n'+guestLines:'',
     prefs,
     outfitRefs.length?'Outfit reference images:\n'+outfitRefs.join('\n')+'\nFor the character the reference is meant for, write exactly "as shown in the outfit reference image" and coordinate the others with it.':'',
@@ -4256,6 +4271,7 @@ async function expandPromptText(raw){
   if(cast.mii) jpNames.push('みい');
   if(cast.piko) jpNames.push('ぴこ');
   (ctx.guests||[]).forEach(g=>jpNames.push((g.name||'友達').trim()));
+  extraRefs.filter(x=>x.kind==='character'&&x.memo).forEach(x=>jpNames.push(x.memo.trim()));
   const styleLabel={normal:'通常アニメ調',chibiPop:'ちびキャラ（ポップ）',chibiSoft:'ちびキャラ（ふんわり）'}[$('imageStyle').value]||'';
   const text=[
     'あなたはイラストの場面を考えるアシスタントです。ユーザーのざっくりしたリクエストを、画像生成AIに伝わりやすい具体的な場面の説明にふくらませてください。',
@@ -4271,6 +4287,7 @@ async function expandPromptText(raw){
     '- リクエストに表情・目・目線の指定がある時は、その指定をそのまま守る（上の決まりより優先）。',
     '- キャラの髪・瞳・顔・体型などの見た目は書かない。',
     '- 服装はリクエストに書かれているものだけ残す。書かれていない服は新しく考えない（別の仕組みで考えるため）。',
+    '- 登場キャラは一人一回ずつ書く。「みいが5人」のようにリクエストで頼まれた時だけ、同じキャラを何人も書く。',
     '- 「みんなで〜のコスプレ」「サンタとトナカイ」のように全員向けの服やテーマが書いてある時は、登場キャラ全員について、名前ごとに誰が何を着るかを書き分ける（誰か一人だけにしない）。',
     '- 実写や写真の表現は使わない。',
     '- リクエストに書かれた服・水着・ポーズ・肌の見え方・場面（お風呂やベッドなど）は、弱めたり隠したり書き換えたりせず、そのまま残す。',
