@@ -692,6 +692,11 @@ header .title .model{font-size:11px;color:var(--sub)}
       </select>
       <div class="hint">「自動」は描きたい内容から場面を読み取るよ。夏の海やプールなら水着、お風呂ならタオルや湯気、みたいに場面に合わせて選ぶよ。</div>
     </div>
+    <div class="field" style="margin:0 0 12px">
+      <button type="button" class="btn ghost" id="btnCoordDraft" style="margin:0 0 6px">👗 コーデを先に考える</button>
+      <textarea id="coordDraft" style="display:none;min-height:110px;line-height:1.7;font-size:14px" placeholder="みい：〜&#10;ぴこ：〜"></textarea>
+      <div class="hint" id="coordDraftHint">Haikuが考えたコーデを生成の前に見て、書き換えられるよ。この欄に文章がある時は、生成でそのまま使うよ（おまかせコーデのチェックがなくても使うよ）。空にすると、いつも通りに戻るよ。</div>
+    </div>
     <label class="em-toggle" style="margin-top:2px"><input type="checkbox" id="imageStripReal"><span>🚫 実写っぽい言葉を外してから送る<br><small style="color:var(--sub)">「photorealistic」「RAW photo」「実写」「一眼レフ」など、英語・日本語ほかの写真っぽい言葉を自動で外すよ。外した言葉は生成の時に表示するね。</small></span></label>
     <div class="image-note"><b id="refSendList">送る参考画像：確認中…</b><br>選んだキャラに合わせて参考画像を自動で添付します。OpenAIの画像生成APIを利用するため、通常のチャットとは別にAPI利用料金が発生します。参考画像は生成リクエスト時にOpenAIへ送信されます。</div>
     <div id="imageCostEstimate" style="background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:12px;margin:10px 0 12px">
@@ -2225,6 +2230,7 @@ function setEditModeUi(){
     :'例：みいとぴこがクリスマスの街を歩いている。二人とも笑顔で、夜のイルミネーションがきらきらしている。';
   $('btnGenerateImage').textContent=on?'✏️ この内容で直す':'🎨 イラストを生成する';
   $('expandRow').style.display=on?'none':'flex'; $('expandHint').style.display=on?'none':'block';
+  $('btnCoordDraft').parentElement.style.display=on?'none':'block';
   if(on){
     $('editBaseImg').src=editBase.url;
     let info='元のプロンプト：\n'+(editBase.rootPrompt||'（記録なし）');
@@ -2291,6 +2297,7 @@ function renderExtras(){
 function openImageGenerate(){
   clearEditBase(); setEditModeUi(); clearExtras(); renderCastList();
   if(typeof expandUndoText!=='undefined'){ expandUndoText=null; $('btnUndoExpand').style.display='none'; }
+  setCoordDraft('');
   $('imageAutoCoord').checked=store.imageAutoCoord!==false;
   $('imageSceneMode').value=SCENE_MODE_LABELS[store.imageSceneMode]?store.imageSceneMode:'auto';
   $('imagePairForSingle').checked=store.imagePairForSingle===true;
@@ -2723,11 +2730,19 @@ $('btnGenerateImage').addEventListener('click',async()=>{
     const refs=ctx.refs;
     if(!ctx.names.length) throw new Error('登場するキャラを1人以上選んでね');
     let coordInfo=null;
-    if(!editing&&$('imageAutoCoord').checked){
+    const draft=$('coordDraft').value.trim();
+    if(!editing&&draft){
+      coordInfo={ja:draft,en:draft};
+      ctx.coord=draft;
+      const prev=$('imageRealNote').style.display==='block'?$('imageRealNote').textContent+'\n':'';
+      $('imageRealNote').textContent=prev+'👗 確認したコーデで描くよ';
+      $('imageRealNote').style.display='block';
+    }else if(!editing&&$('imageAutoCoord').checked){
       $('imageGenerateStatus').textContent='👗 2人のコーデを考えています…';
       try{
         coordInfo=await designCoord(sendPrompt,styleSettings,ctx,extraRefs);
         ctx.coord=coordInfo.en;
+        if(coordInfo.linesJa) coordInfo.ja=coordInfo.linesJa;
         const prev=$('imageRealNote').style.display==='block'?$('imageRealNote').textContent+'\n':'';
         $('imageRealNote').textContent=prev+'👗 今回のコーデ：'+coordInfo.ja;
         $('imageRealNote').style.display='block';
@@ -3128,6 +3143,7 @@ $('btnGenRemake').addEventListener('click',()=>{
   $('imagePrompt').value=text;
   if(r.size&&[...$('imageSize').options].some(o=>o.value===r.size)) $('imageSize').value=r.size;
   if(r.sceneMode&&SCENE_MODE_LABELS[r.sceneMode]) $('imageSceneMode').value=r.sceneMode;
+  if(r.coord&&r.coord.ja) setCoordDraft(r.coord.ja);
   updateImageCostEstimate();
   const body=$('imageGeneratePanel').querySelector('.pbody'); if(body) body.scrollTop=0;
   toast('プロンプトを入れたよ。スタイルを選んで生成してね');
@@ -3143,11 +3159,13 @@ $('setShowMsgCost').addEventListener('change',()=>{ store.showMsgCost=$('setShow
 $('btnClearImageForm').addEventListener('click',async()=>{
   const hasText=$('imagePrompt').value.trim().length>0;
   const hasExtras=extraRefs.length>0;
-  if(!hasText&&!hasExtras){ $('imagePrompt').focus(); return; }
-  const what=[hasText?(editBase?'直したいところ':'描きたい内容'):'',hasExtras?'今回だけの資料':''].filter(Boolean).join('と');
+  const hasDraft=$('coordDraft').value.trim().length>0;
+  if(!hasText&&!hasExtras&&!hasDraft){ $('imagePrompt').focus(); return; }
+  const what=[hasText?(editBase?'直したいところ':'描きたい内容'):'',hasExtras?'今回だけの資料':'',hasDraft?'考えたコーデ':''].filter(Boolean).join('と');
   if(!await confirmDlg(what+'をクリアする？\n（キャラ・スタイル・サイズなどの設定はそのまま残るよ）','クリア')) return;
   $('imagePrompt').value='';
   clearExtras();
+  setCoordDraft('');
   $('imageRealNote').style.display='none';
   expandUndoText=null; $('btnUndoExpand').style.display='none';
   $('imageGenerateStatus').textContent='';
@@ -3157,6 +3175,38 @@ $('btnClearImageForm').addEventListener('click',async()=>{
 });
 $('imageAutoCoord').addEventListener('change',()=>{ store.imageAutoCoord=$('imageAutoCoord').checked; save(); });
 $('imageSceneMode').addEventListener('change',()=>{ store.imageSceneMode=$('imageSceneMode').value; save(); });
+function setCoordDraft(text){
+  $('coordDraft').value=text||'';
+  $('coordDraft').style.display=text?'block':'none';
+  $('btnCoordDraft').textContent=text?'🔄 コーデを考え直す':'👗 コーデを先に考える';
+}
+let coordDraftBusy=false;
+$('btnCoordDraft').addEventListener('click',async()=>{
+  if(coordDraftBusy) return;
+  const raw=$('imagePrompt').value.trim();
+  if(!raw){ toast('先に描きたい内容を書いてね'); $('imagePrompt').focus(); return; }
+  if($('coordDraft').value.trim()&&!await confirmDlg('今のコーデを消して、新しく考え直す？','考え直す')) return;
+  coordDraftBusy=true;
+  const btn=$('btnCoordDraft'); btn.disabled=true; btn.textContent='👗 考え中…（5〜10秒）';
+  try{
+    const send=$('imageStripReal').checked?stripRealWords(raw).text:raw;
+    const ss=await loadStyleSettings();
+    const ctx=await collectAllRefs($('imageStyle').value,false);
+    if(!ctx.names.length) throw new Error('登場するキャラを1人以上選んでね');
+    ctx.sceneMode=$('imageSceneMode').value||'auto';
+    const c=await designCoord(send,ss,ctx,extraRefs);
+    setCoordDraft(c.linesJa||c.ja);
+    renderImageMonthSummary();
+    toast('コーデを考えたよ（'+imageUsdText(c.usd)+'）。自由に書き換えてね');
+  }catch(err){
+    setCoordDraft($('coordDraft').value.trim());
+    toast('コーデを考えられなかったよ：'+err.message);
+  }finally{
+    coordDraftBusy=false; btn.disabled=false;
+    btn.textContent=$('coordDraft').value.trim()?'🔄 コーデを考え直す':'👗 コーデを先に考える';
+  }
+});
+$('coordDraft').addEventListener('input',()=>{ if(!$('coordDraft').value.trim()) setCoordDraft(''); });
 $('imagePairForSingle').addEventListener('change',()=>{ store.imagePairForSingle=$('imagePairForSingle').checked; save(); updateImageCostEstimate(); });
 $('imageStripReal').addEventListener('change',()=>{ store.imageStripReal=$('imageStripReal').checked; save(); });
 $('btnEditGenerated').addEventListener('click',()=>{ if(latestGeneratedImageId) enterEditMode(latestGeneratedImageId); });
@@ -4113,19 +4163,20 @@ $('btnGenBuildToolPrompt').addEventListener('click',async()=>{
 
 
 /* ================= おまかせコーデ ================= */
-async function callCheapLLM(text){
+async function callCheapLLM(text,maxTokens){
+  maxTokens=maxTokens||4000;
   const claudeKey=keyOf('anthropic'), openaiKey=keyOf('openai');
   let lastErr=null;
   if(claudeKey){
     try{
       const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{
         'Content-Type':'application/json','x-api-key':claudeKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-        body:JSON.stringify({model:CONVERT_CLAUDE_MODEL,max_tokens:1200,messages:[{role:'user',content:text}]})});
+        body:JSON.stringify({model:CONVERT_CLAUDE_MODEL,max_tokens:maxTokens,messages:[{role:'user',content:text}]})});
       const data=await res.json().catch(()=>({}));
       if(!res.ok) throw new Error((data.error&&data.error.message)||('HTTP '+res.status));
       const out=(data.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('');
       const ui=Number(data.usage&&data.usage.input_tokens)||0, uo=Number(data.usage&&data.usage.output_tokens)||0;
-      return {text:out,usd:calcUsd('anthropic::'+CONVERT_CLAUDE_MODEL,ui,uo)||0,inTok:ui,outTok:uo,prov:'anthropic',model:CONVERT_CLAUDE_MODEL};
+      return {text:out,truncated:data.stop_reason==='max_tokens',usd:calcUsd('anthropic::'+CONVERT_CLAUDE_MODEL,ui,uo)||0,inTok:ui,outTok:uo,prov:'anthropic',model:CONVERT_CLAUDE_MODEL};
     }catch(e){ lastErr=e; }
   }
   if(openaiKey){
@@ -4135,7 +4186,8 @@ async function callCheapLLM(text){
     if(!res.ok) throw new Error((data.error&&data.error.message)||('HTTP '+res.status));
     const out=data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content||'';
     const ui=Number(data.usage&&data.usage.prompt_tokens)||0, uo=Number(data.usage&&data.usage.completion_tokens)||0;
-    return {text:out,usd:calcUsd('openai::'+CONVERT_OPENAI_MODEL,ui,uo)||0,inTok:ui,outTok:uo,prov:'openai',model:CONVERT_OPENAI_MODEL};
+    const fin=data.choices&&data.choices[0]&&data.choices[0].finish_reason;
+    return {text:out,truncated:fin==='length',usd:calcUsd('openai::'+CONVERT_OPENAI_MODEL,ui,uo)||0,inTok:ui,outTok:uo,prov:'openai',model:CONVERT_OPENAI_MODEL};
   }
   throw lastErr||new Error('ClaudeかOpenAIのAPIキーがないよ');
 }
@@ -4169,10 +4221,13 @@ async function designCoord(request,ss,ctx,extras){
     '- Describe concrete items, colors and materials, plus accessories if they fit the scene. If a character wears nothing on top (e.g. Piko in bed under a blanket), say so plainly and mention the blanket. Do not describe hair, eyes, faces or bodies.',
     '- Do not add explicit nudity or sexual acts on your own.',
     '',
-    'Return ONLY JSON (no code fences): {"outfits":{"<character name exactly as listed>":"English description in one or two sentences"},"summary_ja":"日本語で2人（全員）のコーデを1〜3文で説明"}'
+    '- If the request gives a costume or theme to the whole group (e.g. "everyone in Santa and reindeer cosplay"), give EVERY character a concrete outfit from it and decide who wears what.',
+    '',
+    'Return ONLY JSON (no code fences): {"outfits":{"<character name exactly as listed>":"English description in one or two sentences"},"outfits_ja":{"<same character name>":"同じ内容を日本語で1〜2文"},"summary_ja":"日本語で全員のコーデを1〜3文で説明"}'
   ].filter(Boolean).join('\n');
   const out=await callCheapLLM(text);
   logHelperCost(out,'coord');
+  if(out.truncated) throw new Error('コーデの返事が途中で切れちゃったよ');
   const t=String(out.text||'').replace(/```json|```/g,'');
   const a=t.indexOf('{'), b=t.lastIndexOf('}');
   if(a<0||b<=a) throw new Error('コーデを読み取れなかったよ');
@@ -4180,7 +4235,10 @@ async function designCoord(request,ss,ctx,extras){
   const outfits=o.outfits&&typeof o.outfits==='object'?o.outfits:{};
   const en=Object.entries(outfits).filter(([k,v])=>v).map(([k,v])=>k+': '+String(v).trim()).join('\n');
   if(!en) throw new Error('コーデが空だったよ');
-  return {en,ja:String(o.summary_ja||'').trim()||en,usd:out.usd};
+  const JP={Mii:'みい',Piko:'ぴこ'};
+  const oj=o.outfits_ja&&typeof o.outfits_ja==='object'?o.outfits_ja:{};
+  const lines=Object.entries(oj).filter(([k,v])=>v).map(([k,v])=>(JP[k]||k)+'：'+String(v).trim()).join('\n');
+  return {en,ja:String(o.summary_ja||'').trim()||en,linesJa:lines,usd:out.usd};
 }
 $('btnGenCopyCoord').addEventListener('click',async()=>{
   const r=genViewerRecord; if(!r||!r.coord) return;
@@ -4213,6 +4271,7 @@ async function expandPromptText(raw){
     '- リクエストに表情・目・目線の指定がある時は、その指定をそのまま守る（上の決まりより優先）。',
     '- キャラの髪・瞳・顔・体型などの見た目は書かない。',
     '- 服装はリクエストに書かれているものだけ残す。書かれていない服は新しく考えない（別の仕組みで考えるため）。',
+    '- 「みんなで〜のコスプレ」「サンタとトナカイ」のように全員向けの服やテーマが書いてある時は、登場キャラ全員について、名前ごとに誰が何を着るかを書き分ける（誰か一人だけにしない）。',
     '- 実写や写真の表現は使わない。',
     '- リクエストに書かれた服・水着・ポーズ・肌の見え方・場面（お風呂やベッドなど）は、弱めたり隠したり書き換えたりせず、そのまま残す。',
     '- リクエストにない、はっきりした裸や性的な行為を自分から足さない。',
@@ -4225,7 +4284,7 @@ async function expandPromptText(raw){
   logHelperCost(out,'expand');
   const result=String(out.text||'').replace(/```[a-z]*|```/g,'').trim();
   if(!result) throw new Error('ふくらませた文章が空だったよ');
-  return {text:result,usd:out.usd};
+  return {text:result,usd:out.usd,truncated:!!out.truncated};
 }
 $('btnExpandPrompt').addEventListener('click',async()=>{
   if(expandBusy) return;
@@ -4238,7 +4297,8 @@ $('btnExpandPrompt').addEventListener('click',async()=>{
     expandUndoText=raw;
     $('imagePrompt').value=r.text;
     $('btnUndoExpand').style.display='block';
-    toast('ふくらませたよ（'+imageUsdText(r.usd)+'）。読んで直してから生成してね');
+    if(r.truncated) await confirmDlg('⚠️ ふくらませた文章が途中で切れちゃったよ。\n最後の方を読んで、足りないところを書き足すか、「↩ 元に戻す」からもう一度ふくらませてね。','わかった');
+    else toast('ふくらませたよ（'+imageUsdText(r.usd)+'）。読んで直してから生成してね');
     renderImageMonthSummary();
   }catch(err){
     toast('ふくらませられなかったよ：'+err.message);
