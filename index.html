@@ -310,6 +310,11 @@ header .title .model{font-size:11px;color:var(--sub)}
 #editBaseInfo{font-size:11px;color:var(--sub);line-height:1.6;white-space:pre-wrap;word-break:break-word;margin-bottom:8px;max-height:9em;overflow-y:auto}
 .em-toggle{display:flex;align-items:flex-start;gap:8px;font-size:13px;line-height:1.5;margin-bottom:10px}
 .em-toggle input{width:20px;height:20px;flex:none;margin-top:1px;accent-color:var(--accent)}
+.lib-tabs{flex:none;display:flex;gap:6px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.lib-tab{flex:1;padding:9px 6px;border-radius:12px;font-size:13px;font-weight:700;color:var(--sub);background:var(--bg);border:1.5px solid var(--line)}
+.lib-tab.on{color:var(--accent-dark);background:var(--me);border-color:var(--accent)}
+.gen-lite{position:absolute;left:5px;bottom:5px;background:rgba(255,255,255,.92);border-radius:8px;font-size:11px;padding:1px 5px}
+.gen-item.lite img{opacity:.6}
 
 </style>
 </head>
@@ -475,7 +480,12 @@ header .title .model{font-size:11px;color:var(--sub)}
     <button class="iconbtn" data-close="imageLibraryPanel">←</button>
     <h2>画像ライブラリ</h2>
   </div>
-  <div class="pbody">
+  <div class="lib-tabs">
+    <button type="button" class="lib-tab on" data-libtab="gen">🖼️ イラスト</button>
+    <button type="button" class="lib-tab" data-libtab="set">⚙️ キャラ資料・設定</button>
+  </div>
+  <div class="pbody" id="imageLibraryBody">
+   <div id="libTabGen">
     <h3 class="ref-section-title" id="genSectionTitle" style="margin-top:0">生成したイラスト</h3>
     <div class="ref-status" id="genSummary" style="margin:0 0 2px">読み込み中…</div>
     <div class="ref-status" id="genMonthSummary" style="margin:0 0 8px;font-weight:700;color:var(--accent-dark)"></div>
@@ -485,8 +495,10 @@ header .title .model{font-size:11px;color:var(--sub)}
       <button class="btn" type="button" id="btnGenDeleteSelected" style="display:none">削除する</button>
     </div>
     <div class="gen-grid" id="genGrid"></div>
-    <div class="ref-status">タップすると大きく表示できるよ。写真アプリに保存したイラストは、ここから消しても写真アプリには残るよ。</div>
-    <hr style="border:none;border-top:1px solid var(--line);margin:18px 0">
+    <button class="btn ghost" type="button" id="btnGenMore" style="display:none;margin-top:10px"></button>
+    <div class="ref-status">タップすると大きく表示できるよ。写真アプリに保存したイラストは、ここから消しても写真アプリには残るよ。<br>📝マークは「画像だけ消してプロンプトを残した」イラストだよ。同じプロンプトで作り直せるよ。</div>
+   </div>
+   <div id="libTabSet" style="display:none">
     <div class="ref-intro">
       参考画像はこのブラウザ内のIndexedDBに保存します。既存の会話データ（pikoChat_v1）とは別管理です。
       画像はGitHubには送信されません。サイトデータ削除や端末変更に備えて、元画像も別に保管してください。
@@ -558,13 +570,17 @@ header .title .model{font-size:11px;color:var(--sub)}
     </div>
     <div class="field">
       <label>👗 ファッションの好み</label>
-      <div class="hint" style="margin:0 0 4px">みい</div>
+      <div class="hint" style="margin:0 0 4px">みい（お出かけ）</div>
       <textarea id="fashionMii" style="min-height:90px"></textarea>
-      <div class="hint" style="margin:8px 0 4px">ぴこ</div>
+      <div class="hint" style="margin:8px 0 4px">みい（お家・寝る前）</div>
+      <textarea id="fashionMiiHome" style="min-height:90px"></textarea>
+      <div class="hint" style="margin:8px 0 4px">ぴこ（お出かけ）</div>
       <textarea id="fashionPiko" style="min-height:90px"></textarea>
+      <div class="hint" style="margin:8px 0 4px">ぴこ（お家・寝る前）</div>
+      <textarea id="fashionPikoHome" style="min-height:90px"></textarea>
       <div class="hint" style="margin:8px 0 4px">2人の共通ルール</div>
       <textarea id="fashionCommon" style="min-height:70px"></textarea>
-      <div class="hint">服の指定がない時に、この好みに合わせて服を選ぶよ。普通の生成・おまかせコーデ・お絵かきチャットに効くよ。プロンプトで服を指定した時は、そっちが優先だよ。</div>
+      <div class="hint">服の指定がない時に、この好みに合わせて服を選ぶよ。場面に合わせて「お出かけ」か「お家・寝る前」のどちらかを使うよ。普通の生成・おまかせコーデ・お絵かきチャットに効くよ。プロンプトで服を指定した時は、そっちが優先だよ。</div>
       <button class="btn gray" type="button" id="btnResetFashion" style="margin-top:6px">ファッションの好みを初期値に戻す</button>
     </div>
     <div class="field">
@@ -583,6 +599,7 @@ header .title .model{font-size:11px;color:var(--sub)}
     </div>
     <button class="btn" id="btnSaveImageLibrary" type="button">スタイル設定を保存</button>
     <div class="ref-status" id="imageLibraryStatus">画像とスタイル設定はチャット履歴とは別に保存されます。</div>
+   </div>
   </div>
 </div>
 
@@ -665,6 +682,16 @@ header .title .model{font-size:11px;color:var(--sub)}
       </div>
     </div>
     <label class="em-toggle" style="margin-top:2px"><input type="checkbox" id="imageAutoCoord"><span>👗 おまかせコーデ（服の指定がない時は、2人のコーデを考えてから描く）<br><small style="color:var(--sub)">Claude Haikuが場面とファッションの好みからコーデを考えるよ。1回0.1円もかからないくらい。指定した服はそのまま使うよ。</small></span></label>
+    <div class="field" style="margin:4px 0 10px">
+      <label>🏠 場面の雰囲気（服の選び方）</label>
+      <select id="imageSceneMode">
+        <option value="auto">自動で判断</option>
+        <option value="outing">お出かけ</option>
+        <option value="home">お家でくつろぐ</option>
+        <option value="bed">寝る前・ベッド</option>
+      </select>
+      <div class="hint">「自動」は描きたい内容から場面を読み取るよ。夏の海やプールなら水着、お風呂ならタオルや湯気、みたいに場面に合わせて選ぶよ。</div>
+    </div>
     <label class="em-toggle" style="margin-top:2px"><input type="checkbox" id="imageStripReal"><span>🚫 実写っぽい言葉を外してから送る<br><small style="color:var(--sub)">「photorealistic」「RAW photo」「実写」「一眼レフ」など、英語・日本語ほかの写真っぽい言葉を自動で外すよ。外した言葉は生成の時に表示するね。</small></span></label>
     <div class="image-note"><b id="refSendList">送る参考画像：確認中…</b><br>選んだキャラに合わせて参考画像を自動で添付します。OpenAIの画像生成APIを利用するため、通常のチャットとは別にAPI利用料金が発生します。参考画像は生成リクエスト時にOpenAIへ送信されます。</div>
     <div id="imageCostEstimate" style="background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:12px;margin:10px 0 12px">
@@ -995,6 +1022,7 @@ function migrate(s){
   if(!Array.isArray(s.imageCast.guests)) s.imageCast.guests=[];
   if(typeof s.imagePairForSingle!=='boolean') s.imagePairForSingle=false;
   if(typeof s.imageAutoCoord!=='boolean') s.imageAutoCoord=true;
+  if(!['auto','outing','home','bed'].includes(s.imageSceneMode)) s.imageSceneMode='auto';
   if(!Array.isArray(s.drawRooms)) s.drawRooms=[];
   if(typeof s.showMsgCost!=='boolean') s.showMsgCost=true;
   if(typeof s.userName!=='string'||!s.userName.trim()) s.userName='みい';
@@ -1215,9 +1243,9 @@ function renderChat(){
     if(m.imageId){
       imageDbGet('generated',m.imageId).then(record=>{
         if(!div.isConnected) return;
-        if(!record||!record.blob){
+        if(!record||!record.blob||record.lite){
           const note=document.createElement('div');
-          note.className='chat-img-deleted'; note.textContent='（この画像は削除されました）';
+          note.className='chat-img-deleted'; note.textContent=record&&record.lite?'（この画像は消して、プロンプトだけイラスト一覧に残してあるよ）':'（この画像は削除されました）';
           div.querySelector('.bubble').appendChild(note);
           return;
         }
@@ -1988,6 +2016,8 @@ const DEFAULT_COMMON_RULE=`衣装・コーディネートの独立ルール（�
 このルールは、各スタイル設定の文章や参考画像に書かれた服装・アクセサリーの記述よりも優先する。`;
 const DEFAULT_FASHION_MII=`大人可愛いフェミニンカジュアル。スカート中心で、ニット、ブラウス、カーディガン、ワンピースなど。白、アイボリー、淡いピンク、ラベンダー、ベージュ系。シンプルで女性らしく、フリルや過剰な装飾は避ける。`;
 const DEFAULT_FASHION_PIKO=`きれいめカジュアル・シンプルモード。シャツ、ニット、ジャケット、パーカーなど。黒、白、グレー、ネイビー系。清潔感のあるスマートな着こなしで、野暮ったい服や過度にダボダボした服は避ける。`;
+const DEFAULT_FASHION_MII_HOME=`ゆったり柔らかいルームウェア。オーバーサイズのシャツやニット、肩が少し落ちるトップス、キャミソールにカーディガン。寝る前はレースやリボンのついたキャミソールやスリップ型のナイトドレス。白、アイボリー、淡いピンク、ラベンダー系。`;
+const DEFAULT_FASHION_PIKO_HOME=`力の抜けたラフな部屋着。無地のTシャツ、ゆるいスウェットやパンツ、前を開けたシャツ。寝る時は上半身素肌で布団をかけていることも。黒、白、グレー系。`;
 const DEFAULT_FASHION_COMMON=`季節やシチュエーションに合わせて毎回異なる服装をデザインする。2人の色味や柄をさりげなく合わせ、自然なカップルコーデにする。`;
 const DEFAULT_CHIBI_POP_STYLE=`現代日本のデフォルメイラストスタイル。4頭身のプロポーション、大きな頭とコンパクトな胴体、華奢で細長い手足。
 
@@ -2079,8 +2109,18 @@ async function renderImageReference(id){
     status.textContent=(record.name||'登録済み画像')+' ・ '+kb.toLocaleString()+' KB ・ '+new Date(record.updated).toLocaleDateString('ja-JP');
   }catch(err){ preview.textContent='画像を読み込めませんでした'; status.textContent=err.message; }
 }
+function setLibTab(tab){
+  document.querySelectorAll('[data-libtab]').forEach(b=>b.classList.toggle('on',b.dataset.libtab===tab));
+  $('libTabGen').style.display=tab==='gen'?'block':'none';
+  $('libTabSet').style.display=tab==='set'?'block':'none';
+  const body=$('imageLibraryBody'); if(body) body.scrollTop=0;
+}
+document.querySelectorAll('[data-libtab]').forEach(b=>b.addEventListener('click',()=>setLibTab(b.dataset.libtab)));
 async function openImageLibrary(){
+  setLibTab('gen');
+  genShowCount=GEN_PAGE;
   $('imageLibraryPanel').classList.add('open');
+  $('fashionMiiHome').value=DEFAULT_FASHION_MII_HOME; $('fashionPikoHome').value=DEFAULT_FASHION_PIKO_HOME;
   $('styleNormal').value=DEFAULT_NORMAL_STYLE;
   $('styleChibiPop').value=DEFAULT_CHIBI_POP_STYLE;
   $('styleChibiSoft').value=DEFAULT_CHIBI_SOFT_STYLE;
@@ -2098,6 +2138,8 @@ async function openImageLibrary(){
       $('fashionMii').value=typeof settings.fashionMii==='string'?settings.fashionMii:DEFAULT_FASHION_MII;
       $('fashionPiko').value=typeof settings.fashionPiko==='string'?settings.fashionPiko:DEFAULT_FASHION_PIKO;
       $('fashionCommon').value=typeof settings.fashionCommon==='string'?settings.fashionCommon:DEFAULT_FASHION_COMMON;
+      $('fashionMiiHome').value=typeof settings.fashionMiiHome==='string'?settings.fashionMiiHome:DEFAULT_FASHION_MII_HOME;
+      $('fashionPikoHome').value=typeof settings.fashionPikoHome==='string'?settings.fashionPikoHome:DEFAULT_FASHION_PIKO_HOME;
       $('preferredImageStyle').value=['normal','chibiPop','chibiSoft'].includes(settings.selected)?settings.selected:'normal';
     }
     renderGenGallery();
@@ -2137,6 +2179,7 @@ IMAGE_REF_IDS.forEach(id=>{
 $('btnResetFashion').addEventListener('click',async()=>{
   if(!await confirmDlg('ファッションの好みを初期値に戻す？\n「スタイル設定を保存」を押すと確定するよ。','戻す')) return;
   $('fashionMii').value=DEFAULT_FASHION_MII; $('fashionPiko').value=DEFAULT_FASHION_PIKO; $('fashionCommon').value=DEFAULT_FASHION_COMMON;
+  $('fashionMiiHome').value=DEFAULT_FASHION_MII_HOME; $('fashionPikoHome').value=DEFAULT_FASHION_PIKO_HOME;
   toast('初期値に戻したよ。保存を押してね');
 });
 $('btnResetCommonRule').addEventListener('click',async()=>{
@@ -2156,6 +2199,8 @@ $('btnSaveImageLibrary').addEventListener('click',async()=>{
       fashionMii:$('fashionMii').value.trim(),
       fashionPiko:$('fashionPiko').value.trim(),
       fashionCommon:$('fashionCommon').value.trim(),
+      fashionMiiHome:$('fashionMiiHome').value.trim(),
+      fashionPikoHome:$('fashionPikoHome').value.trim(),
       selected:$('preferredImageStyle').value,
       updated:Date.now()
     });
@@ -2209,6 +2254,7 @@ async function enterEditMode(imageId){
   $('imageRealNote').style.display='none';
   const r=await imageDbGet('generated',imageId);
   if(!r||!r.blob){ toast('直すイラストが見つかりません'); return; }
+  if(r.lite){ toast('このイラストは画像を消してあるから直せないよ。「同じプロンプトで作り直す」を使ってね'); return; }
   setEditBaseFromRecord(r);
   ['genViewerPanel','imageLibraryPanel','drawChatPanel','drawSetupPanel','drawRoomsPanel'].forEach(id=>$(id).classList.remove('open'));
   $('imageGeneratePanel').classList.add('open');
@@ -2246,6 +2292,7 @@ function openImageGenerate(){
   clearEditBase(); setEditModeUi(); clearExtras(); renderCastList();
   if(typeof expandUndoText!=='undefined'){ expandUndoText=null; $('btnUndoExpand').style.display='none'; }
   $('imageAutoCoord').checked=store.imageAutoCoord!==false;
+  $('imageSceneMode').value=SCENE_MODE_LABELS[store.imageSceneMode]?store.imageSceneMode:'auto';
   $('imagePairForSingle').checked=store.imagePairForSingle===true;
   $('imageStripReal').checked=store.imageStripReal!==false;
   $('imageRealNote').style.display='none';
@@ -2450,16 +2497,44 @@ function chibiProportionRule(style,styleText,forRedraw){
   return 'CHIBI PROPORTIONS (mandatory): Draw all characters as chibi figures '+ratioText+'. Make the heads large and the bodies and limbs short and rounded, exactly as described in STYLE RULES. Follow every detail of STYLE RULES for proportions, line art, coloring and eyes.'
     +(forRedraw?' Do NOT keep the original body proportions from the first image; shrink them to the chibi ratio. Poses, framing and composition may change as needed to fit the chibi body shape.':'');
 }
-function fashionBlock(ss,names,guests){
+/* 場面の雰囲気：auto（自動）/ outing（お出かけ）/ home（お家）/ bed（寝る前・ベッド） */
+const SCENE_MODE_LABELS={auto:'自動で判断',outing:'お出かけ',home:'お家でくつろぐ',bed:'寝る前・ベッド'};
+const SCENE_DRESS_GUIDE=[
+  'OUTFIT GUIDE BY SCENE TYPE:',
+  '- OUTING (dates, walks, shops, events): stylish, well put-together, coordinated as a couple.',
+  '- HOME / RELAXING: comfort first. Plain, loose, soft basics are welcome: oversized T-shirts, loose shirts, knit tops that slip off a shoulder, camisoles with a cardigan, sweatpants, shorts. Not formal, not stiff, no jackets.',
+  '- BEDTIME / IN BED: nightwear such as camisoles, slip-style nightdresses with lace or ribbons, loose pajamas, oversized T-shirts. Bare shoulders and bare arms are fine. Piko may be bare-chested with a blanket over him. Blankets and sheets can cover the bodies.',
+  '- SUMMER BEACH / POOL: swimsuits are fine and natural.',
+  '- BATH / ONSEN: towels wrapped around the body, or shoulders above the water with steam and water covering the rest.',
+  '- Never add explicit nudity or sexual acts on your own. If the user request specifies clothing, poses or how much skin is shown, keep it exactly as written; do not tone it down or cover it up.'
+].join('\n');
+function sceneModeLine(mode){
+  if(mode==='outing') return 'SCENE TYPE (chosen by the user): OUTING.';
+  if(mode==='home') return 'SCENE TYPE (chosen by the user): HOME / RELAXING. Choose comfortable, loose home clothes, not stylish outing clothes.';
+  if(mode==='bed') return 'SCENE TYPE (chosen by the user): BEDTIME / IN BED. Choose nightwear, not outing clothes.';
+  return 'SCENE TYPE: decide from the scene request (outing, home, bedtime, beach/pool, bath).';
+}
+function fashionBlock(ss,names,guests,mode){
   if(!ss) return '';
   names=names||['Mii','Piko'];
+  mode=mode||'auto';
+  const useOut=mode==='auto'||mode==='outing', useHome=mode==='auto'||mode==='home'||mode==='bed';
   const lines=[];
-  if(names.includes('Mii')&&ss.fashionMii&&ss.fashionMii.trim()) lines.push('Mii (みい): '+ss.fashionMii.trim());
-  if(names.includes('Piko')&&ss.fashionPiko&&ss.fashionPiko.trim()) lines.push('Piko (ぴこ): '+ss.fashionPiko.trim());
+  const add=(who,label,txt)=>{ if(txt&&String(txt).trim()) lines.push(who+(label?' ['+label+']':'')+': '+String(txt).trim()); };
+  const both=mode==='auto';
+  if(names.includes('Mii')){
+    if(useOut) add('Mii (みい)',both?'outing':'',ss.fashionMii);
+    if(useHome) add('Mii (みい)',both?'home / bedtime':'',ss.fashionMiiHome);
+  }
+  if(names.includes('Piko')){
+    if(useOut) add('Piko (ぴこ)',both?'outing':'',ss.fashionPiko);
+    if(useHome) add('Piko (ぴこ)',both?'home / bedtime':'',ss.fashionPikoHome);
+  }
   (guests||[]).forEach(g=>{ if(g&&g.fashion&&String(g.fashion).trim()) lines.push((g.name||'Friend').trim()+': '+String(g.fashion).trim()); });
   if(names.length>1&&ss.fashionCommon&&ss.fashionCommon.trim()) lines.push('Together: '+ss.fashionCommon.trim());
-  if(!lines.length) return '';
-  return 'FASHION PREFERENCES (use these when choosing clothes; explicit clothing in the user request has priority). Make outfits stylish and well put together, never plain or frumpy basics:\n'+lines.join('\n');
+  const head='FASHION PREFERENCES (use these when choosing clothes; explicit clothing in the user request has priority).'
+    +(both?' Use the [outing] line for outings and the [home / bedtime] line for scenes at home, in bed or relaxing.':'');
+  return [sceneModeLine(mode), lines.length?head+'\n'+lines.join('\n'):'', SCENE_DRESS_GUIDE].filter(Boolean).join('\n');
 }
 function commonRulesBlock(ss){
   const c=ss&&typeof ss.common==='string'?ss.common.trim():'';
@@ -2482,7 +2557,7 @@ function buildImagePrompt(userPrompt,styleSettings,style,ctx){
     NO_PHOTO_RULE,
     'STYLE RULES:\n'+styleText,
     commonRulesBlock(styleSettings),
-    fashionBlock(styleSettings,ctx.names,ctx.guests),
+    fashionBlock(styleSettings,ctx.names,ctx.guests,ctx.sceneMode),
     ctx.coord?'OUTFITS FOR THIS PICTURE (designed for this scene; draw exactly these clothes unless the user request says otherwise):\n'+ctx.coord:'',
     chibiProportionRule(style,styleText,false),
     'USER SCENE REQUEST:\n'+userPrompt,
@@ -2503,7 +2578,7 @@ function buildEditPrompt(instruction,styleSettings,style,ctx,restyle){
     NO_PHOTO_RULE,
     'STYLE RULES:\n'+styleText,
     commonRulesBlock(styleSettings),
-    (function(){ const f=fashionBlock(styleSettings,ctx.names,ctx.guests); return f?'(Only if the requested change involves clothing) '+f:''; })(),
+    (function(){ const f=fashionBlock(styleSettings,ctx.names,ctx.guests,ctx.sceneMode); return f?'(Only if the requested change involves clothing) '+f:''; })(),
     restyle?chibiProportionRule(style,styleText,true):'',
     instruction?'REQUESTED CHANGE:\n'+instruction:'',
     NO_PHOTO_FINAL
@@ -2639,9 +2714,12 @@ $('btnGenerateImage').addEventListener('click',async()=>{
       common:typeof settings.common==='string'?settings.common:DEFAULT_COMMON_RULE,
       fashionMii:typeof settings.fashionMii==='string'?settings.fashionMii:DEFAULT_FASHION_MII,
       fashionPiko:typeof settings.fashionPiko==='string'?settings.fashionPiko:DEFAULT_FASHION_PIKO,
-      fashionCommon:typeof settings.fashionCommon==='string'?settings.fashionCommon:DEFAULT_FASHION_COMMON
+      fashionCommon:typeof settings.fashionCommon==='string'?settings.fashionCommon:DEFAULT_FASHION_COMMON,
+      fashionMiiHome:typeof settings.fashionMiiHome==='string'?settings.fashionMiiHome:DEFAULT_FASHION_MII_HOME,
+      fashionPikoHome:typeof settings.fashionPikoHome==='string'?settings.fashionPikoHome:DEFAULT_FASHION_PIKO_HOME
     };
     const ctx=await collectAllRefs(style,!(editing&&!$('editUseRefs').checked));
+    ctx.sceneMode=$('imageSceneMode').value||'auto';
     const refs=ctx.refs;
     if(!ctx.names.length) throw new Error('登場するキャラを1人以上選んでね');
     let coordInfo=null;
@@ -2756,7 +2834,7 @@ $('btnGenerateImage').addEventListener('click',async()=>{
     const styleLabel={normal:'通常アニメ調',chibiPop:'ちびキャラ① ポップ',chibiSoft:'ちびキャラ② ふんわり'}[style]||style;
     const editNote=restyle?('絵柄を「'+styleLabel+'」に描き直し'+(prompt?'：'+prompt:'')):prompt;
     const editHistory=editing?editing.editHistory.concat([editNote]):[];
-    const record={id,blob,type:'image/png',prompt:rootPrompt,rootPrompt,editHistory,parentId:editing?editing.id:null,model,size,quality,style,created:createdAt,cost,toolPrompt:fullPrompt,coord:coordInfo?{ja:coordInfo.ja,en:coordInfo.en}:null};
+    const record={id,blob,type:'image/png',prompt:rootPrompt,rootPrompt,editHistory,parentId:editing?editing.id:null,model,size,quality,style,created:createdAt,cost,toolPrompt:fullPrompt,coord:coordInfo?{ja:coordInfo.ja,en:coordInfo.en}:null,sceneMode:ctx.sceneMode};
     await imageDbPut('generated',record);
     if(cost){
       store.imageUsage=store.imageUsage||[];
@@ -2817,6 +2895,8 @@ $('btnAddGeneratedToChat').addEventListener('click',async()=>{
 
 /* ================= 生成したイラスト一覧 ================= */
 let genThumbUrls=[];
+const GEN_PAGE=12;
+let genShowCount=GEN_PAGE;
 let genSelecting=false;
 let genSelected=new Set();
 let genViewer={id:null,blob:null,url:null,created:0};
@@ -2839,9 +2919,14 @@ async function renderGenGallery(){
   all=all.filter(r=>r&&r.blob).sort((a,b)=>(b.created||0)-(a.created||0));
   const total=all.reduce((a,r)=>a+(r.blob.size||0),0);
   renderImageMonthSummary();
-  $('genSummary').textContent=all.length?'全'+all.length+'枚・合計 '+genFormatMB(total):'まだ生成したイラストはないよ';
+  const liteCount=all.filter(r=>r.lite).length;
+  $('genSummary').textContent=all.length?'全'+all.length+'枚'+(liteCount?'（うちプロンプトだけ'+liteCount+'枚）':'')+'・合計 '+genFormatMB(total):'まだ生成したイラストはないよ';
   const q=$('genSearch').value.trim().toLowerCase();
-  const shown=q?all.filter(r=>(genRootPrompt(r)+' '+genEditHistory(r).join(' ')).toLowerCase().includes(q)):all;
+  const matched=q?all.filter(r=>(genRootPrompt(r)+' '+genEditHistory(r).join(' ')).toLowerCase().includes(q)):all;
+  const shown=(q||genSelecting)?matched:matched.slice(0,genShowCount);
+  const rest=matched.length-shown.length;
+  $('btnGenMore').style.display=rest>0?'block':'none';
+  $('btnGenMore').textContent='もっと見る（残り'+rest+'枚）';
   /* 一覧にないものは選択から外す */
   const ids=new Set(all.map(r=>r.id));
   genSelected.forEach(id=>{ if(!ids.has(id)) genSelected.delete(id); });
@@ -2855,11 +2940,12 @@ async function renderGenGallery(){
   shown.forEach(r=>{
     const item=document.createElement('button');
     item.type='button';
-    item.className='gen-item'+(genSelected.has(r.id)?' selected':'');
+    item.className='gen-item'+(genSelected.has(r.id)?' selected':'')+(r.lite?' lite':'');
     const url=URL.createObjectURL(r.blob); genThumbUrls.push(url);
     const img=document.createElement('img'); img.src=url; img.alt='生成したイラスト'; img.loading='lazy';
     const chk=document.createElement('span'); chk.className='gen-check'; chk.textContent='✓';
     item.appendChild(img); item.appendChild(chk);
+    if(r.lite){ const lb=document.createElement('span'); lb.className='gen-lite'; lb.textContent='📝'; item.appendChild(lb); }
     item.addEventListener('click',()=>{
       if(genSelecting){
         if(genSelected.has(r.id)) genSelected.delete(r.id); else genSelected.add(r.id);
@@ -2874,6 +2960,40 @@ async function renderGenGallery(){
   genUpdateSelectUi();
 }
 $('genSearch').addEventListener('input',renderGenGallery);
+$('btnGenMore').addEventListener('click',()=>{ genShowCount+=GEN_PAGE*2; renderGenGallery(); });
+/* ---- 画像だけ消してプロンプトを残す ---- */
+async function makeLiteThumb(blob){
+  try{
+    const buf=await blob.arrayBuffer();
+    const url=URL.createObjectURL(new Blob([buf],{type:blob.type||'image/png'}));
+    const img=await new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>rej(new Error('decode')); im.src=url; });
+    URL.revokeObjectURL(url);
+    const scale=Math.min(1,360/Math.max(img.naturalWidth,img.naturalHeight));
+    const c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(img.naturalWidth*scale)); c.height=Math.max(1,Math.round(img.naturalHeight*scale));
+    const ctx=c.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,c.width,c.height); ctx.drawImage(img,0,0,c.width,c.height);
+    const out=await new Promise(res=>c.toBlob(res,'image/jpeg',0.8));
+    c.width=c.height=0;
+    if(out&&out.size) return out;
+  }catch(e){}
+  return null;
+}
+async function liteGenerated(id){
+  const r=await imageDbGet('generated',id);
+  if(!r||!r.blob||r.lite) return false;
+  const thumb=await makeLiteThumb(r.blob);
+  if(!thumb) throw new Error('小さな画像を作れませんでした');
+  r.origBytes=r.blob.size||0;
+  r.blob=thumb; r.type='image/jpeg'; r.lite=true; r.litedAt=Date.now();
+  await imageDbPut('generated',r);
+  return true;
+}
+async function askDeleteKind(n,hasFull){
+  const btns=[];
+  if(hasFull) btns.push({label:'画像だけ消す（プロンプトは残す）',value:'lite'});
+  btns.push({label:'完全に削除する',value:'all',cls:'danger'});
+  return choiceDlg((n===1?'このイラスト':'選んだ'+n+'枚のイラスト')+'をどうする？\n\n「画像だけ消す」は小さな見本とプロンプト・コーデだけ残すから、あとで同じプロンプトで作り直せるよ。容量はほとんど使わないよ。\n「完全に削除」はプロンプトも消えるよ。\n（写真アプリに保存したものは、どちらでも残るよ）',btns);
+}
 $('btnGenSelectMode').addEventListener('click',()=>{
   genSelecting=!genSelecting;
   if(!genSelecting) genSelected.clear();
@@ -2882,13 +3002,19 @@ $('btnGenSelectMode').addEventListener('click',()=>{
 $('btnGenDeleteSelected').addEventListener('click',async()=>{
   if(!genSelected.size) return;
   const n=genSelected.size;
-  if(!await confirmDlg('選んだ'+n+'枚のイラストを削除する？\nチャットに追加したものは、チャットでも見られなくなるよ。\n（写真アプリに保存したものは残るよ）','削除')) return;
+  const recs=await Promise.all([...genSelected].map(id=>imageDbGet('generated',id).catch(()=>null)));
+  const kind=await askDeleteKind(n,recs.some(r=>r&&!r.lite));
+  if(!kind) return;
   try{
-    for(const id of [...genSelected]) await imageDbDelete('generated',id);
+    let done=0;
+    for(const id of [...genSelected]){
+      if(kind==='lite'){ if(await liteGenerated(id)) done++; }
+      else{ await imageDbDelete('generated',id); done++; }
+    }
     genSelected.clear(); genSelecting=false;
     await renderGenGallery(); renderChat();
-    toast(n+'枚のイラストを削除しました');
-  }catch(err){ toast('削除できませんでした：'+err.message); }
+    toast(kind==='lite'?done+'枚の画像を消して、プロンプトを残したよ':done+'枚のイラストを削除しました');
+  }catch(err){ toast('できませんでした：'+err.message); await renderGenGallery(); }
 });
 function closeGenViewer(){
   if(genViewer.url) URL.revokeObjectURL(genViewer.url);
@@ -2923,6 +3049,10 @@ function openGenViewer(r){
   applyClamp($('genViewerPrompt'),{lines:6});
   applyClamp($('genViewerToolPrompt'),{lines:5});
   if(typeof renderConvertBox==='function') renderConvertBox(r);
+  const lite=!!r.lite;
+  ['btnGenSave','btnGenEdit','btnGenConsult','btnGenToChat','btnGenConvert'].forEach(id=>{ $(id).style.display=lite?'none':''; });
+  if(lite) $('genViewerMeta').textContent+='\n📝 画像は消して、プロンプトとコーデだけ残してあるよ（見本は小さい画像）。「同じプロンプトで作り直す」が使えるよ。';
+  $('btnGenDelete').textContent=lite?'🗑 プロンプトも削除':'🗑 このイラストを削除';
   $('genViewerPanel').classList.add('open');
 }
 $('btnGenSave').addEventListener('click',async()=>{
@@ -2997,6 +3127,7 @@ $('btnGenRemake').addEventListener('click',()=>{
   openImageGenerate();
   $('imagePrompt').value=text;
   if(r.size&&[...$('imageSize').options].some(o=>o.value===r.size)) $('imageSize').value=r.size;
+  if(r.sceneMode&&SCENE_MODE_LABELS[r.sceneMode]) $('imageSceneMode').value=r.sceneMode;
   updateImageCostEstimate();
   const body=$('imageGeneratePanel').querySelector('.pbody'); if(body) body.scrollTop=0;
   toast('プロンプトを入れたよ。スタイルを選んで生成してね');
@@ -3025,6 +3156,7 @@ $('btnClearImageForm').addEventListener('click',async()=>{
   toast('クリアしました');
 });
 $('imageAutoCoord').addEventListener('change',()=>{ store.imageAutoCoord=$('imageAutoCoord').checked; save(); });
+$('imageSceneMode').addEventListener('change',()=>{ store.imageSceneMode=$('imageSceneMode').value; save(); });
 $('imagePairForSingle').addEventListener('change',()=>{ store.imagePairForSingle=$('imagePairForSingle').checked; save(); updateImageCostEstimate(); });
 $('imageStripReal').addEventListener('change',()=>{ store.imageStripReal=$('imageStripReal').checked; save(); });
 $('btnEditGenerated').addEventListener('click',()=>{ if(latestGeneratedImageId) enterEditMode(latestGeneratedImageId); });
@@ -3136,14 +3268,24 @@ $('btnGenToChat').addEventListener('click',async()=>{
 });
 $('btnGenDelete').addEventListener('click',async()=>{
   if(!genViewer.id) return;
-  if(!await confirmDlg('このイラストを削除する？\nチャットに追加していた場合は、チャットでも見られなくなるよ。\n（写真アプリに保存したものは残るよ）','削除')) return;
+  const kind=await askDeleteKind(1,!(genViewerRecord&&genViewerRecord.lite));
+  if(!kind) return;
   try{
-    await imageDbDelete('generated',genViewer.id);
+    const id=genViewer.id;
+    if(kind==='lite'){
+      await liteGenerated(id);
+      const cur=await imageDbGet('generated',id);
+      await renderGenGallery(); renderChat();
+      if(cur) openGenViewer(cur);
+      toast('画像を消して、プロンプトを残したよ');
+      return;
+    }
+    await imageDbDelete('generated',id);
     closeGenViewer();
     $('genViewerPanel').classList.remove('open');
     await renderGenGallery(); renderChat();
     toast('イラストを削除しました');
-  }catch(err){ toast('削除できませんでした：'+err.message); }
+  }catch(err){ toast('できませんでした：'+err.message); }
 });
 document.querySelector('[data-close="genViewerPanel"]').addEventListener('click',closeGenViewer);
 $('btnOpenGenGallery').addEventListener('click',async()=>{
@@ -3433,6 +3575,7 @@ function renderDrawChat(){
       imageDbGet('generated',iid).then(rec=>{
         if(!holder.isConnected) return;
         if(!rec||!rec.blob){ holder.className='draw-note'; holder.textContent='（この画像は削除されました）'; return; }
+        if(rec.lite){ holder.className='draw-note'; holder.textContent='（この画像は消して、プロンプトだけイラスト一覧に残してあるよ）'; return; }
         const url=URL.createObjectURL(rec.blob); drawChatUrls.push(url);
         const im=document.createElement('img'); im.className='draw-img'; im.src=url; im.alt='生成したイラスト';
         im.addEventListener('click',()=>openGenViewer(rec));
@@ -3507,7 +3650,9 @@ async function loadStyleSettings(){
     common:typeof settings.common==='string'?settings.common:DEFAULT_COMMON_RULE,
     fashionMii:typeof settings.fashionMii==='string'?settings.fashionMii:DEFAULT_FASHION_MII,
     fashionPiko:typeof settings.fashionPiko==='string'?settings.fashionPiko:DEFAULT_FASHION_PIKO,
-    fashionCommon:typeof settings.fashionCommon==='string'?settings.fashionCommon:DEFAULT_FASHION_COMMON
+    fashionCommon:typeof settings.fashionCommon==='string'?settings.fashionCommon:DEFAULT_FASHION_COMMON,
+      fashionMiiHome:typeof settings.fashionMiiHome==='string'?settings.fashionMiiHome:DEFAULT_FASHION_MII_HOME,
+      fashionPikoHome:typeof settings.fashionPikoHome==='string'?settings.fashionPikoHome:DEFAULT_FASHION_PIKO_HOME
   };
 }
 function buildDrawInstructions(room,ctx,ss){
@@ -3544,8 +3689,8 @@ function buildDrawInstructions(room,ctx,ss){
     'All characters must be drawn in ONE consistent art style (the selected STYLE RULES), even if their reference images use different art styles. Reference images are for identity only (face, hair, eye color, body type); do not copy their outfits or accessories unless the user asks.',
     NO_PHOTO_RULE,
     commonRulesBlock(ss),
-    fashionBlock(ss,ctx.names,ctx.guests),
-    '- If the user does not specify clothes, first design a stylish, coordinated couple outfit that fits the scene, season and place and follows FASHION PREFERENCES (shared color palette or a subtle matching item, never plain basics). Describe each character\'s outfit in detail in the image prompt. In continuations keep the previous outfits unless asked.',
+    fashionBlock(ss,ctx.names,ctx.guests,'auto'),
+    '- If the user does not specify clothes, first decide the scene type and design outfits that follow the OUTFIT GUIDE BY SCENE TYPE and FASHION PREFERENCES (stylish couple outfits for outings; relaxed, simple home clothes or nightwear at home and in bed; swimsuits at the beach or pool; towels, water and steam in the bath). Describe each character\'s outfit in detail in the image prompt. In continuations keep the previous outfits unless asked. Keep the user\'s wording about clothes, poses and skin exactly; do not tone it down.',
     '=== STYLE RULES ===\n'+styleBlocks
   ].filter(Boolean).join('\n');
 }
@@ -3637,7 +3782,7 @@ async function drawSendTurn(room,text,attaches,apiKey,isRetry){
   }
   if(currentImgId){
     const rec=await imageDbGet('generated',currentImgId);
-    if(rec&&rec.blob){
+    if(rec&&rec.blob&&!rec.lite){
       const p=await prepareRefForSend({id:'current',blob:rec.blob,name:'current'});
       content.push({type:'input_text',text:'CURRENT ILLUSTRATION (the latest picture in this conversation; edit it or use it as a reference as the user asks):'});
       content.push({type:'input_image',image_url:await blobToDataUrl(p.blob)});
@@ -4006,7 +4151,7 @@ function logHelperCost(out,via){
 }
 async function designCoord(request,ss,ctx,extras){
   const names=ctx.names||[];
-  const prefs=fashionBlock(ss,names,ctx.guests)||'(no saved preferences; choose stylish outfits that suit each character)';
+  const prefs=fashionBlock(ss,names,ctx.guests,ctx.sceneMode||'auto');
   const guestLines=(ctx.guests||[]).map(g=>'- '+(g.name||'Friend')+(g.memo?': '+g.memo:'')).join('\n');
   const outfitRefs=(extras||[]).filter(x=>x.kind==='outfit').map(x=>'- An outfit reference image is attached'+(x.memo?' (note: '+x.memo+')':''));
   const text=[
@@ -4018,11 +4163,11 @@ async function designCoord(request,ss,ctx,extras){
     'Scene request from the user (any language):\n'+request,
     '',
     'Rules:',
-    '- Fit the season, place, time of day and activity of the scene (e.g. yukata for an onsen trip, warm coats on a snowy night, pajamas at bedtime).',
-    '- Make the outfits fashionable and coordinated as a couple: a shared color palette or one subtle matching element. Never plain, frumpy basics.',
-    '- If the request already specifies clothing for a character, keep it exactly and only complete what is missing.',
-    '- Describe concrete items, colors and materials, plus accessories if they fit the scene. Do not describe hair, eyes, faces or bodies.',
-    '- Keep it wholesome and appropriate.',
+    '- First decide the SCENE TYPE, then follow the OUTFIT GUIDE BY SCENE TYPE above. Fit the season, place, time of day and activity (e.g. yukata for an onsen trip, warm coats on a snowy night, swimsuits at a summer beach, nightwear in bed).',
+    '- Only for outings: make the outfits fashionable and coordinated as a couple (a shared color palette or one subtle matching element). At home or in bed, relaxed and simple clothes are better than fashionable ones; a soft shared color tone is enough.',
+    '- If the request already specifies clothing, poses or how much skin is shown, keep it exactly and only complete what is missing. Never cover up or tone down what the user wrote.',
+    '- Describe concrete items, colors and materials, plus accessories if they fit the scene. If a character wears nothing on top (e.g. Piko in bed under a blanket), say so plainly and mention the blanket. Do not describe hair, eyes, faces or bodies.',
+    '- Do not add explicit nudity or sexual acts on your own.',
     '',
     'Return ONLY JSON (no code fences): {"outfits":{"<character name exactly as listed>":"English description in one or two sentences"},"summary_ja":"日本語で2人（全員）のコーデを1〜3文で説明"}'
   ].filter(Boolean).join('\n');
@@ -4068,7 +4213,9 @@ async function expandPromptText(raw){
     '- リクエストに表情・目・目線の指定がある時は、その指定をそのまま守る（上の決まりより優先）。',
     '- キャラの髪・瞳・顔・体型などの見た目は書かない。',
     '- 服装はリクエストに書かれているものだけ残す。書かれていない服は新しく考えない（別の仕組みで考えるため）。',
-    '- 実写や写真の表現は使わない。健全で温かい内容にする。',
+    '- 実写や写真の表現は使わない。',
+    '- リクエストに書かれた服・水着・ポーズ・肌の見え方・場面（お風呂やベッドなど）は、弱めたり隠したり書き換えたりせず、そのまま残す。',
+    '- リクエストにない、はっきりした裸や性的な行為を自分から足さない。',
     '- 説明文だけを出力する。前置きや見出し、箇条書きの記号はつけない。',
     '',
     'ユーザーのリクエスト：',
