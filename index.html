@@ -2273,24 +2273,62 @@ async function enterEditMode(imageId){
   const body=$('imageGeneratePanel').querySelector('.pbody'); if(body) body.scrollTop=0;
 }
 function clearExtras(){ extraRefs.forEach(x=>{ if(x.url) URL.revokeObjectURL(x.url); }); extraRefs=[]; renderExtras(); }
+/* 資料1枚分の行（普通の生成・お絵かきチャット共通）。ポーズの時は「誰・位置・小物」の欄を出す */
+function makeExtraItem(x,onDelete){
+  const row=document.createElement('div'); row.className='extra-item';
+  const img=document.createElement('img'); img.src=x.url; img.alt='資料';
+  const body=document.createElement('div'); body.className='ex-body';
+  const sel=document.createElement('select');
+  Object.entries(EXTRA_KINDS).forEach(([k,v])=>{ const o=document.createElement('option'); o.value=k; o.textContent=v; sel.appendChild(o); });
+  sel.value=x.kind;
+  const memo=document.createElement('input'); memo.type='text'; memo.value=x.memo||'';
+  memo.addEventListener('input',()=>{ x.memo=memo.value.trim(); });
+  /* ポーズ用の欄 */
+  const pose=document.createElement('div');
+  const who=document.createElement('select');
+  [['all','誰のポーズ：全員・おまかせ'],['mii','誰のポーズ：みい'],['piko','誰のポーズ：ぴこ']].forEach(([v,l])=>{ const o=document.createElement('option'); o.value=v; o.textContent=l; who.appendChild(o); });
+  const pos=document.createElement('select');
+  [['auto','位置：おまかせ'],['left','位置：左（見る人から見て）'],['center','位置：真ん中'],['right','位置：右（見る人から見て）']].forEach(([v,l])=>{ const o=document.createElement('option'); o.value=v; o.textContent=l; pos.appendChild(o); });
+  if(!x.who) x.who='all'; if(!x.pos) x.pos='auto'; if(typeof x.props!=='boolean') x.props=false;
+  who.value=x.who; pos.value=x.pos;
+  who.addEventListener('change',()=>{ x.who=who.value; });
+  pos.addEventListener('change',()=>{ x.pos=pos.value; });
+  loadGuests().then(gs=>{
+    gs.forEach(g=>{ const o=document.createElement('option'); o.value='g:'+g.id; o.textContent='誰のポーズ：'+(g.name||'友達'); who.appendChild(o); });
+    if([...who.options].some(o=>o.value===x.who)) who.value=x.who; else { x.who='all'; who.value='all'; }
+  }).catch(()=>{});
+  const pl=document.createElement('label'); pl.style.cssText='display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:4px';
+  const pc=document.createElement('input'); pc.type='checkbox'; pc.checked=x.props; pc.style.cssText='width:18px;height:18px;margin:0;accent-color:var(--accent)';
+  pc.addEventListener('change',()=>{ x.props=pc.checked; });
+  const pt=document.createElement('span'); pt.textContent='椅子・ソファなどの小物も描く';
+  pl.appendChild(pc); pl.appendChild(pt);
+  pose.appendChild(who); pose.appendChild(pos); pose.appendChild(pl);
+  const sync=()=>{ memo.placeholder=EXTRA_MEMO_PH[x.kind]||EXTRA_MEMO_PH._; pose.style.display=x.kind==='pose'?'block':'none'; };
+  sel.addEventListener('change',()=>{ x.kind=sel.value; sync(); });
+  sync();
+  body.appendChild(sel); body.appendChild(pose); body.appendChild(memo);
+  const del=document.createElement('button'); del.type='button'; del.className='ex-del'; del.textContent='✕';
+  del.addEventListener('click',onDelete);
+  row.appendChild(img); row.appendChild(body); row.appendChild(del);
+  return row;
+}
+function poseRefRule(x){
+  const gm=guestNameCache||{};
+  const w=x.who||'all';
+  const whoName=w==='mii'?'Mii':w==='piko'?'Piko':w.startsWith('g:')?(gm[w.slice(2)]||'the friend character'):'';
+  const posText={left:'on the LEFT side of the picture (as seen by the viewer)',right:'on the RIGHT side of the picture (as seen by the viewer)',center:'in the CENTER of the picture'}[x.pos]||'';
+  return 'POSE reference'+(whoName?' for '+whoName:'')+'. '
+    +(whoName?whoName+' takes this pose':'Use this pose for the character(s) it fits best')+': copy the body posture, direction of the body and head, arm and leg positions and hand gestures. '
+    +'Do NOT copy the mannequin\'s face, body shape or head-to-body proportions; body proportions follow STYLE RULES of the selected style (a chibi pose figure must become normal proportions if the style is not chibi). Do not copy any clothes. '
+    +(whoName&&posText?'Place '+whoName+' '+posText+'. ':'')
+    +(x.props?'Also draw the props or furniture the figure is using (chair, sofa, cushion, etc.), keeping similar shapes, but in the colors and style of the scene. '
+             :'Do NOT copy the props or furniture in this image (chairs, sofas, cushions, simple colored shapes). Replace them with what the user request describes (e.g. a sofa in the living room, a bed), or with something natural for the scene. ');
+}
 function renderExtras(){
   const wrap=$('extraList'); if(!wrap) return;
   wrap.innerHTML='';
   extraRefs.forEach((x,i)=>{
-    const row=document.createElement('div'); row.className='extra-item';
-    const img=document.createElement('img'); img.src=x.url; img.alt='資料';
-    const body=document.createElement('div'); body.className='ex-body';
-    const sel=document.createElement('select');
-    Object.entries(EXTRA_KINDS).forEach(([k,v])=>{ const o=document.createElement('option'); o.value=k; o.textContent=v; sel.appendChild(o); });
-    sel.value=x.kind;
-    const memo=document.createElement('input'); memo.type='text'; memo.placeholder=EXTRA_MEMO_PH[x.kind]||EXTRA_MEMO_PH._; memo.value=x.memo||'';
-    sel.addEventListener('change',()=>{ x.kind=sel.value; memo.placeholder=EXTRA_MEMO_PH[x.kind]||EXTRA_MEMO_PH._; });
-    memo.addEventListener('input',()=>{ x.memo=memo.value.trim(); });
-    body.appendChild(sel); body.appendChild(memo);
-    const del=document.createElement('button'); del.type='button'; del.className='ex-del'; del.textContent='✕';
-    del.addEventListener('click',()=>{ if(x.url) URL.revokeObjectURL(x.url); extraRefs.splice(i,1); renderExtras(); updateImageCostEstimate(); });
-    row.appendChild(img); row.appendChild(body); row.appendChild(del);
-    wrap.appendChild(row);
+    wrap.appendChild(makeExtraItem(x,()=>{ if(x.url) URL.revokeObjectURL(x.url); extraRefs.splice(i,1); renderExtras(); updateImageCostEstimate(); }));
   });
   $('btnAddExtra').style.display=extraRefs.length>=MAX_EXTRAS?'none':'block';
 }
@@ -2323,14 +2361,18 @@ function base64ToBlob(base64,mime){
 /* ---- 登場キャラ・友達・今回だけの資料 ---- */
 const MAX_GUESTS=5, MAX_EXTRAS=3, MAX_SEND_IMAGES=16;
 const EXTRA_KINDS={other:'その他',character:'登場キャラ（人・動物）',outfit:'服装',place:'場所・背景',item:'食べ物・小物',pose:'ポーズ'};
-const EXTRA_MEMO_PH={character:'名前（例：おじいちゃん（人）、武田（カピバラ））',_:'メモ（例：この服をみいに着せて）'};
+const EXTRA_MEMO_PH={pose:'メモ（任意。例：少し照れた顔で）',character:'名前（例：おじいちゃん（人）、武田（カピバラ））',_:'メモ（例：この服をみいに着せて）'};
 function characterRefRule(names){
   return 'CHARACTER reference: draw '+(names?'the character(s) "'+names+'"':'the main character')+' shown in this image as part of the cast. Use only their identity (face, hair, body type, species, fur and markings). Ignore any other people, thought bubbles, speech bubbles, captions and text in this image. Their clothing may change to fit the scene.';
 }
 let extraRefs=[]; /* {id,blob,name,kind,memo,url} 保存しない */
+let guestNameCache={};
 async function loadGuests(){
-  try{ return (await imageDbGetAll('guests')).filter(g=>g&&g.id).sort((a,b)=>(a.created||0)-(b.created||0)); }
-  catch(e){ return []; }
+  try{
+    const gs=(await imageDbGetAll('guests')).filter(g=>g&&g.id).sort((a,b)=>(a.created||0)-(b.created||0));
+    guestNameCache={}; gs.forEach(g=>{ guestNameCache[g.id]=(g.name||'Friend').trim(); });
+    return gs;
+  }catch(e){ return []; }
 }
 function getCast(){
   const c=store.imageCast||{};
@@ -2418,7 +2460,7 @@ async function collectAllRefs(style,includeMain,castOverride,extrasOverride){
       outfit:'OUTFIT reference. Use only the clothing design, colors and details. Do not copy the person, face or body shown in it.',
       place:'LOCATION / BACKGROUND reference. Use the place, scenery and atmosphere for the background.',
       item:'FOOD / PROP reference. Include this item in the picture.',
-      pose:'POSE reference. Use only the pose and gesture. Do not copy the person, face, body or clothes shown in it.',
+      pose:poseRefRule(x),
       other:'additional reference material.'
     }[x.kind]||'additional reference material.';
     return {id:'extra',jp:'資料（'+(EXTRA_KINDS[x.kind]||'その他')+'）',blob:x.blob,name:x.name,label:kindRule+(x.memo?' Note from the user: '+x.memo:'')+' Even if it is a photo, draw everything as a 2D illustration.'};
@@ -3675,19 +3717,7 @@ $('drawChatTitle').addEventListener('click',async()=>{
 function renderDrawAttach(){
   const wrap=$('drawAttachList'); wrap.innerHTML='';
   drawAttachRefs.forEach((x,i)=>{
-    const row=document.createElement('div'); row.className='extra-item';
-    const img=document.createElement('img'); img.src=x.url; img.alt='資料';
-    const body=document.createElement('div'); body.className='ex-body';
-    const sel=document.createElement('select');
-    Object.entries(EXTRA_KINDS).forEach(([k,v])=>{ const o=document.createElement('option'); o.value=k; o.textContent=v; sel.appendChild(o); });
-    const memo=document.createElement('input'); memo.type='text'; memo.placeholder=EXTRA_MEMO_PH[x.kind]||EXTRA_MEMO_PH._; memo.value=x.memo||'';
-    sel.value=x.kind; sel.addEventListener('change',()=>{ x.kind=sel.value; memo.placeholder=EXTRA_MEMO_PH[x.kind]||EXTRA_MEMO_PH._; });
-    memo.addEventListener('input',()=>{ x.memo=memo.value.trim(); });
-    body.appendChild(sel); body.appendChild(memo);
-    const del=document.createElement('button'); del.type='button'; del.className='ex-del'; del.textContent='✕';
-    del.addEventListener('click',()=>{ if(x.url) URL.revokeObjectURL(x.url); drawAttachRefs.splice(i,1); renderDrawAttach(); });
-    row.appendChild(img); row.appendChild(body); row.appendChild(del);
-    wrap.appendChild(row);
+    wrap.appendChild(makeExtraItem(x,()=>{ if(x.url) URL.revokeObjectURL(x.url); drawAttachRefs.splice(i,1); renderDrawAttach(); }));
   });
 }
 $('btnDrawAttach').addEventListener('click',()=>{
@@ -3857,7 +3887,7 @@ async function drawSendTurn(room,text,attaches,apiKey,isRetry){
       outfit:'OUTFIT reference. Use only the clothing design, colors and details. Do not copy the person, face or body shown in it.',
       place:'LOCATION / BACKGROUND reference. Use the place, scenery and atmosphere for the background.',
       item:'FOOD / PROP reference. Include this item in the picture.',
-      pose:'POSE reference. Use only the pose and gesture. Do not copy the person, face, body or clothes shown in it.',
+      pose:poseRefRule(x),
       other:'additional reference material.'}[x.kind]||'additional reference material.';
     const p=await prepareRefForSend(x);
     content.push({type:'input_text',text:'Attached by the user: '+rule+(x.memo&&x.kind!=='character'?' Note from the user: '+x.memo:'')+(x.kind==='character'?' Add them to the cast; each character still appears exactly once.':'')+' Even if it is a photo, draw everything as a 2D illustration.'});
