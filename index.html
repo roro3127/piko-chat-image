@@ -70,6 +70,7 @@ header .title .model{font-size:11px;color:var(--sub)}
 .msg .time{font-size:10px;color:var(--sub);margin-top:4px;text-align:right}
 .msg.assistant .time{text-align:right}
 .msg .usedModel{font-size:10px;color:var(--sub);margin-top:2px;text-align:right;opacity:.75}
+.msg .msgNote{font-size:11px;line-height:1.6;margin-top:6px;padding:6px 8px;border-radius:8px;background:#fff6e0;color:#8a5a00}
 .msg .msgCost{font-size:10px;color:var(--sub);margin-top:1px;text-align:right;opacity:.75}
 .dateDiv{
   text-align:center;font-size:11px;color:var(--sub);margin:16px 0 12px;
@@ -386,7 +387,7 @@ header .title .model{font-size:11px;color:var(--sub)}
     <div class="field">
       <label>このキャラの標準モデル</label>
       <select id="setModel"></select>
-      <input type="text" id="setModelCustom" placeholder="例: gpt-5-mini" style="display:none;margin-top:8px">
+      <input type="text" id="setModelCustom" placeholder="例: claude-opus-5-6" style="display:none;margin-top:8px">
       <div class="hint">リストにないモデルは各プロバイダーの「IDを直接入力」を選んでね。ルームごとの切り替えは画面上部のモデル名タップ。</div>
     </div>
     <div class="field">
@@ -406,7 +407,23 @@ header .title .model{font-size:11px;color:var(--sub)}
         <option value="1024">1024</option>
         <option value="2048" selected>2048</option>
         <option value="4096">4096</option>
+        <option value="8192">8192（おすすめ）</option>
+        <option value="16000">16000（長文向き）</option>
       </select>
+      <div class="hint">1回の返事の長さの上限だよ。新しいモデルは「考える分」もここに含まれるから、小さいと途中で切れやすいよ。料金は実際に使った分だけだよ。</div>
+    </div>
+    <div class="field">
+      <label>考える深さ（Claude）</label>
+      <select id="setEffort">
+        <option value="auto">おまかせ（モデルの初期設定）</option>
+        <option value="low">浅め（速い・安い）</option>
+        <option value="medium">標準</option>
+        <option value="high">深め（じっくり・少し高い）</option>
+      </select>
+      <div class="hint">返事の前にどれくらい考えるかの設定だよ。Claude 4.6以降のモデルとの会話に効くよ（Opus 4.5やGPTなどには影響しないよ）。</div>
+    </div>
+    <div class="field">
+      <label class="em-toggle" style="font-weight:400"><input type="checkbox" id="setPromptCache"><span>キャラ設定のキャッシュを使う（Claude）<br><small style="color:var(--sub)">5分以内のテンポで続けて話す時だけ安くなるよ。間が空く会話だと少し高くなるから、普段はオフがおすすめ。イラスト生成には関係ないよ。</small></span></label>
     </div>
     <div class="field">
       <label>名前とアプリ名</label>
@@ -465,9 +482,9 @@ header .title .model{font-size:11px;color:var(--sub)}
       </div>
     </div>
     <hr style="border:none;border-top:1px solid var(--line);margin:18px 0">
-    <button class="btn ghost" id="btnExport">会話をエクスポート（JSON）</button>
-    <button class="btn ghost" id="btnExportClipboard">エクスポートデータをクリップボードにコピー</button>
-    <button class="btn ghost" id="btnImport">会話をインポート（JSON）</button>
+    <button class="btn ghost" id="btnExport">バックアップを保存（JSON）</button>
+    <button class="btn ghost" id="btnExportClipboard">バックアップの文字だけコピー</button>
+    <button class="btn ghost" id="btnImport">バックアップを読み込む（JSON）</button>
     <input type="file" id="importFile" accept=".json,application/json" style="display:none">
     <button class="btn gray" id="btnWipe">全データを削除</button>
   </div>
@@ -640,7 +657,7 @@ header .title .model{font-size:11px;color:var(--sub)}
         <button type="button" class="btn ghost" id="btnExpandPrompt" style="margin:0;flex:1 1 auto;width:auto;min-width:0;padding:10px;font-size:13px;white-space:nowrap">✨ プロンプトをふくらませる</button>
         <button type="button" class="btn gray" id="btnUndoExpand" style="margin:0;flex:0 0 auto;width:auto;padding:10px 12px;font-size:13px;white-space:nowrap;display:none">↩ 元に戻す</button>
       </div>
-      <div class="hint" id="expandHint">ざっくり書いた文章を、「誰が・何をして・どんな表情か・構図」まで細かくふくらませるよ。入力欄に入るから、読んで直してから生成してね。（Claude Haiku・1回0.1円もかからないくらい）</div>
+      <div class="hint" id="expandHint">ざっくり書いた文章を、「誰が・何をして・どんな表情か・構図」まで細かくふくらませるよ。入力欄に入るから、読んで直してから生成してね。（担当のAIは、下の「コーデ・ふくらませる担当」で選べるよ）</div>
     </div>
     <div class="field">
       <label>👥 登場するキャラ</label>
@@ -690,7 +707,15 @@ header .title .model{font-size:11px;color:var(--sub)}
         </select>
       </div>
     </div>
-    <label class="em-toggle" style="margin-top:2px"><input type="checkbox" id="imageAutoCoord"><span>👗 おまかせコーデ（服の指定がない時は、2人のコーデを考えてから描く）<br><small style="color:var(--sub)">Claude Haikuが場面とファッションの好みからコーデを考えるよ。1回0.1円もかからないくらい。指定した服はそのまま使うよ。</small></span></label>
+    <label class="em-toggle" style="margin-top:2px"><input type="checkbox" id="imageAutoCoord"><span>👗 おまかせコーデ（服の指定がない時は、2人のコーデを考えてから描く）<br><small style="color:var(--sub)">下で選んだ担当が場面とファッションの好みからコーデを考えるよ。指定した服はそのまま使うよ。</small></span></label>
+    <div class="field" style="margin:4px 0 10px">
+      <label>🪄 コーデ・ふくらませる担当</label>
+      <select id="helperModel">
+        <option value="claude-haiku-5-5">Haiku 5.5（安い・速い。1回 約0.1円）</option>
+        <option value="claude-sonnet-5-6">Sonnet 5.6（じっくり。1回 約2円）</option>
+      </select>
+      <div class="hint">人数が多い場面や、細かい指定がうまく伝わらない時はSonnetも試してみてね。金額は目安だよ。</div>
+    </div>
     <div class="field" style="margin:4px 0 10px">
       <label>🏠 場面の雰囲気（服の選び方）</label>
       <select id="imageSceneMode">
@@ -704,7 +729,7 @@ header .title .model{font-size:11px;color:var(--sub)}
     <div class="field" style="margin:0 0 12px">
       <button type="button" class="btn ghost" id="btnCoordDraft" style="margin:0 0 6px">👗 コーデを先に考える</button>
       <textarea id="coordDraft" style="display:none;min-height:110px;line-height:1.7;font-size:14px" placeholder="みい：〜&#10;ぴこ：〜"></textarea>
-      <div class="hint" id="coordDraftHint">Haikuが考えたコーデを生成の前に見て、書き換えられるよ。この欄に文章がある時は、生成でそのまま使うよ（おまかせコーデのチェックがなくても使うよ）。空にすると、いつも通りに戻るよ。</div>
+      <div class="hint" id="coordDraftHint">担当のAIが考えたコーデを生成の前に見て、書き換えられるよ。この欄に文章がある時は、生成でそのまま使うよ（おまかせコーデのチェックがなくても使うよ）。空にすると、いつも通りに戻るよ。</div>
     </div>
     <label class="em-toggle" style="margin-top:2px"><input type="checkbox" id="imageStripReal"><span>🚫 実写っぽい言葉を外してから送る<br><small style="color:var(--sub)">「photorealistic」「RAW photo」「実写」「一眼レフ」など、英語・日本語ほかの写真っぽい言葉を自動で外すよ。外した言葉は生成の時に表示するね。</small></span></label>
     <div class="image-note"><b id="refSendList">送る参考画像：確認中…</b><br>選んだキャラに合わせて参考画像を自動で添付します。OpenAIの画像生成APIを利用するため、通常のチャットとは別にAPI利用料金が発生します。参考画像は生成リクエスト時にOpenAIへ送信されます。</div>
@@ -898,22 +923,27 @@ const BASE_PROVIDERS=[
   {id:'gemini',    name:'Gemini',  fmt:'openai',    url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', ph:'AIza...'},
   {id:'grok',      name:'Grok',    fmt:'openai',    url:'https://api.x.ai/v1/chat/completions', ph:'xai-...'}
 ];
-/* 2026年11月時点の主なモデル。古くなったら「IDを直接入力」で対応してね */
+/* 2026年12月時点の主なモデル。古くなったら「IDを直接入力」で対応してね */
 const PRESET_MODELS={
-  anthropic:['claude-opus-5-5','claude-fable-5-2','claude-sonnet-5-5','claude-haiku-5-5','claude-fable-5-1','claude-opus-5','claude-sonnet-5','claude-opus-4-8','claude-fable-5','claude-sonnet-4-6','claude-haiku-4-5-20251001','claude-opus-4-7','claude-opus-4-6','claude-opus-4-5','claude-opus-4-1-20250805','claude-3-5-haiku-20241022'],
-  openai:['gpt-6.2-astra','gpt-6.2-sol','gpt-6.1-terra','gpt-6-luna','gpt-5.6','gpt-5.6-terra','gpt-5.6-luna','gpt-5.5','gpt-5.4','gpt-5.2','gpt-5.1','gpt-5-mini','gpt-4.1','gpt-4o','o3','o3-mini'],
+  anthropic:['claude-opus-5-6','claude-sonnet-5-6','claude-fable-5-2','claude-haiku-5-5','claude-opus-5-5','claude-sonnet-5-5','claude-fable-5-1','claude-opus-5','claude-sonnet-5','claude-opus-4-8','claude-fable-5','claude-sonnet-4-6','claude-haiku-4-5-20251001','claude-opus-4-7','claude-opus-4-6','claude-opus-4-5'],
+  openai:['gpt-6.3-astra','gpt-6.2-astra','gpt-6.2-sol','gpt-6.1-terra','gpt-6-luna','gpt-5.6','gpt-5.6-terra','gpt-5.6-luna','gpt-5.5','gpt-5.4','gpt-5.2','gpt-5.1','gpt-4o'],
   gemini:['gemini-3.5-flash','gemini-3.1-pro-preview','gemini-3.1-flash','gemini-3.1-flash-lite'],
   grok:['grok-4.5','grok-4.3']
 };
 const MODEL_LABELS={
-  'claude-opus-5-5':'claude-opus-5-5（最新・おすすめ）',
+  'claude-opus-5-6':'claude-opus-5-6（最新のOpus）',
+  'claude-sonnet-5-6':'claude-sonnet-5-6（最新・バランス・低価格）',
   'claude-fable-5-2':'claude-fable-5-2（最上位）',
-  'claude-sonnet-5-5':'claude-sonnet-5-5（バランス・低価格）',
+  'claude-opus-5-5':'claude-opus-5-5（ひとつ前のOpus）',
+  'claude-sonnet-5-5':'claude-sonnet-5-5（ひとつ前のSonnet）',
   'claude-haiku-5-5':'claude-haiku-5-5（高速・最安）',
   'claude-fable-5-1':'claude-fable-5-1（ひとつ前のFable）',
-  'claude-opus-5':'claude-opus-5（ひとつ前のOpus）',
-  'claude-sonnet-5':'claude-sonnet-5（ひとつ前のSonnet）',
-  'gpt-6.2-astra':'GPT-6.2 Astra（最高性能）',
+  'claude-opus-5':'claude-opus-5（前のOpus）',
+  'claude-sonnet-5':'claude-sonnet-5（前のSonnet）',
+  'claude-opus-4-5':'claude-opus-4-5（2027/1/22で終了）',
+  'gpt-4o':'gpt-4o（2027/1/14で終了）',
+  'gpt-6.3-astra':'GPT-6.3 Astra（最高性能）',
+  'gpt-6.2-astra':'GPT-6.2 Astra（ひとつ前のAstra）',
   'gpt-6.2-sol':'GPT-6.2 Sol（高性能・バランス）',
   'gpt-6.1-terra':'GPT-6.1 Terra（高速・視覚推論）',
   'gpt-6-luna':'GPT-6 Luna（低コスト）',
@@ -922,8 +952,38 @@ const MODEL_LABELS={
   'gpt-5.6-luna':'gpt-5.6-luna（低価格）'
 };
 function modelName(model){ return MODEL_LABELS[model]||model; }
+/* 会社側で提供が終わる（終わった）モデル。前方一致。会話の記録は消さず、エラーの時の案内にだけ使う */
+const MODEL_END_DATES={
+  'claude-opus-4-1':'2026-08-05','claude-3-5-haiku':'2026-02-19','claude-opus-4-5':'2027-01-22',
+  'gpt-5-mini':'2026-12-11','o3-mini':'2026-10-23','o3':'2026-12-11',
+  'gpt-4o':'2027-01-14','gpt-4.1':'2027-01-14'
+};
+function modelEndDate(model){
+  let hit=null;
+  Object.keys(MODEL_END_DATES).forEach(k=>{ if(String(model||'').startsWith(k)&&(!hit||k.length>hit.length)) hit=k; });
+  return hit?MODEL_END_DATES[hit]:null;
+}
+function modelEndHint(model){
+  const d=modelEndDate(model);
+  if(!d||Date.now()<new Date(d+'T00:00:00').getTime()) return '';
+  return modelName(model).replace(/（.*$/,'')+'は提供が終わったモデルだよ。ほかのモデルを選んでね。';
+}
+/* お絵かきチャットの会話役：もう使えないモデルのルームだけ、後継に切り替える（会話とイラストはそのまま） */
+const DRAW_CHAT_DEFAULT_MODEL='gpt-6.1-terra';
+const DRAW_DEAD_MODELS=['gpt-5-mini','o3','o3-mini'];
+function fixDrawRoomModels(rooms){
+  (rooms||[]).forEach(r=>{
+    if(!r||!DRAW_DEAD_MODELS.includes(r.chatModel)) return;
+    r.chatModel=DRAW_CHAT_DEFAULT_MODEL;
+    r.lastResponseId=null; r.sentRefKeys=[]; /* 前のモデルの記録は引き継がず、最近の会話と最新のイラストを渡して続ける */
+  });
+}
 /* 初期単価($/100万トークン)。設定画面で自由に編集できます */
 const DEFAULT_PRICES=[
+  /* 2026年12月の新しいモデル */
+  ['claude-opus-5-6',4,20],
+  ['claude-sonnet-5-6',2,10],
+  ['gpt-6.3-astra',8,40],
   /* Claude 2026年11月の最新モデル（Haiku 5.5は10万トークン以下の料金） */
   ['claude-fable-5-2',8,40],
   ['claude-sonnet-5-5',2,10],
@@ -970,6 +1030,9 @@ const DEFAULT_PRICES=[
   ['o3-mini',1.1,4.4],
   ['o3',2,8]
 ];
+
+/* コーデ・ふくらませるの担当（1つ目が初期値） */
+const HELPER_MODELS=['claude-haiku-5-5','claude-sonnet-5-6'];
 
 let store = load();
 function migrate(s){
@@ -1038,6 +1101,10 @@ function migrate(s){
   if(typeof s.imageAutoCoord!=='boolean') s.imageAutoCoord=true;
   if(!['auto','outing','home','bed'].includes(s.imageSceneMode)) s.imageSceneMode='auto';
   if(!Array.isArray(s.drawRooms)) s.drawRooms=[];
+  fixDrawRoomModels(s.drawRooms);
+  if(!['auto','low','medium','high'].includes(s.effort)) s.effort='auto';
+  if(typeof s.promptCache!=='boolean') s.promptCache=false;
+  if(!HELPER_MODELS.includes(s.helperModel)) s.helperModel=HELPER_MODELS[0];
   if(typeof s.showMsgCost!=='boolean') s.showMsgCost=true;
   if(typeof s.userName!=='string'||!s.userName.trim()) s.userName='みい';
   if(typeof s.aiName!=='string'||!s.aiName.trim()) s.aiName='ぴこ';
@@ -1095,6 +1162,13 @@ function calcUsd(modelValue,inTok,outTok){
   if(!p) return null;
   return inTok/1e6*p.inP + outTok/1e6*p.outP;
 }
+/* キャッシュ（Claude）：覚える時は入力の1.25倍、使い回す時はモデルごとの割引 */
+function cacheReadRate(model){
+  if(/^claude-fable-5-[12]/.test(model)) return 0.025;
+  if(/^claude-(opus|sonnet)-5-[56]/.test(model)) return 0.05;
+  return 0.1;
+}
+function supportsEffort(model){ return /^claude-(opus|sonnet|fable|haiku)-5/.test(model)||/^claude-opus-4-[678]/.test(model)||/^claude-sonnet-4-6/.test(model); }
 function save(){ localStorage.setItem(LS_KEY, JSON.stringify(store)); }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 
@@ -1276,9 +1350,10 @@ function renderChat(){
       if(typeof c.usd==='number') txt='今回：'+imageUsdText(c.usd);
       else txt='今回：金額不明（単価表にないモデル）';
       if(c.image) txt+=c.estimated?'（イラスト・推定）':'（イラスト）';
-      else if(c.inTok||c.outTok) txt+='・入力'+(c.inTok||0).toLocaleString()+'／出力'+(c.outTok||0).toLocaleString()+'トークン';
+      else if(c.inTok||c.outTok) txt+='・入力'+(c.inTok||0).toLocaleString()+'／出力'+(c.outTok||0).toLocaleString()+'トークン'+(c.cacheR?'（キャッシュ '+c.cacheR.toLocaleString()+'）':'');
       div.querySelector('.msgCost').textContent=txt;
     }
+    if(m.note){ const n=document.createElement('div'); n.className='msgNote'; n.textContent=m.note; div.querySelector('.bubble').appendChild(n); }
     chatArea.appendChild(div);
   });
   chatArea.scrollTop = chatArea.scrollHeight;
@@ -1357,7 +1432,7 @@ async function send(){
   busy=true; sendBtn.disabled=true; typing.classList.add('on');
   try{
     // 直近N往復だけ送る
-    let msgs=t.messages;
+    let msgs=t.messages.filter(m=>!m.failed); /* 返事にならなかった記録は送らない */
     const win=Number(store.window);
     if(win>0){
       msgs = msgs.slice(-(win*2));
@@ -1370,7 +1445,7 @@ async function send(){
     const sys = character.knowledge && character.knowledge.trim() ? character.system+'\n\n【ナレッジ】\n'+character.knowledge : character.system;
     const plain=msgs.map(m=>({role:m.role,content:m.content}));
 
-    let reply='', usedModel=model, ui=0, uo=0;
+    let reply='', usedModel=model, ui=0, uo=0, cacheW=0, cacheR=0, truncated=false, refused=false;
     if(prov.fmt==='anthropic'){
       const res=await fetch(prov.url,{
         method:'POST',
@@ -1380,18 +1455,22 @@ async function send(){
           'anthropic-version':'2023-06-01',
           'anthropic-dangerous-direct-browser-access':'true'
         },
-        body:JSON.stringify({
+        body:JSON.stringify(Object.assign({
           model:model,
           max_tokens:Number(store.maxTokens),
-          system:sys,
+          system:store.promptCache===true?[{type:'text',text:sys,cache_control:{type:'ephemeral'}}]:sys,
           messages:plain
-        })
+        },(store.effort&&store.effort!=='auto'&&supportsEffort(model))?{output_config:{effort:store.effort}}:{}))
       });
-      const data=await res.json();
+      const data=await res.json().catch(()=>({}));
       if(!res.ok) throw new Error(data?.error?.message||('HTTPエラー '+res.status));
       reply=(data.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('\n').trim();
       usedModel=data.model||model;
-      if(data.usage){ ui=data.usage.input_tokens||0; uo=data.usage.output_tokens||0; }
+      truncated=data.stop_reason==='max_tokens'; refused=data.stop_reason==='refusal';
+      if(data.usage){
+        cacheW=data.usage.cache_creation_input_tokens||0; cacheR=data.usage.cache_read_input_tokens||0;
+        ui=(data.usage.input_tokens||0)+cacheW+cacheR; uo=data.usage.output_tokens||0;
+      }
     }else{
       // OpenAI互換形式（OpenAI / Gemini / Grok / カスタム）
       const body={ model:model, messages:[{role:'system',content:sys}].concat(plain) };
@@ -1413,12 +1492,19 @@ async function send(){
       const msg=data.choices&&data.choices[0]&&data.choices[0].message;
       reply=(msg&&typeof msg.content==='string'?msg.content:'').trim();
       usedModel=data.model||model;
+      const fin=data.choices&&data.choices[0]&&data.choices[0].finish_reason;
+      truncated=fin==='length'; refused=fin==='content_filter';
       if(data.usage){ ui=data.usage.prompt_tokens||0; uo=data.usage.completion_tokens||0; }
     }
 
-    const msgUsd=(ui||uo)?calcUsd(mv,ui,uo):null;
+    /* キャッシュ分は割増・割引の倍率をかけた入力量に直して計算する */
+    const billIn=ui-cacheW-cacheR+cacheW*1.25+cacheR*cacheReadRate(model);
+    const msgUsd=(ui||uo)?calcUsd(mv,billIn,uo):null;
     const newMsg={role:'assistant',content:reply||'(応答が空でした)',ts:Date.now(),usedModel:prov.name+' / '+usedModel};
-    if(ui||uo) newMsg.cost={inTok:ui,outTok:uo,usd:msgUsd};
+    if(!reply) newMsg.failed=true;
+    if(truncated) newMsg.note='⚠️ 返事が途中で切れちゃったみたい。設定の「最大応答トークン数」を大きくしてみてね。';
+    else if(refused) newMsg.note='⚠️ モデル側の判断で返事が止まったみたい。言い方を変えて送ってみてね。';
+    if(ui||uo){ newMsg.cost={inTok:ui,outTok:uo,usd:msgUsd}; if(cacheR) newMsg.cost.cacheR=cacheR; }
     t.messages.push(newMsg);
     if(ui||uo){
       const usd=msgUsd;
@@ -1432,7 +1518,9 @@ async function send(){
     }
     t.updated=Date.now(); save(); renderChat();
   }catch(err){
-    toast('エラー: '+err.message);
+    const hint=modelEndHint(splitModel(effectiveModel(t)).model);
+    if(hint) confirmDlg('⚠️ '+hint+'\n画面の上のモデル名をタップすると変えられるよ。\n\n（エラー：'+err.message+'）','わかった');
+    else toast('エラー: '+err.message);
   }finally{
     busy=false; sendBtn.disabled=false; typing.classList.remove('on');
   }
@@ -1770,6 +1858,8 @@ function openSettings(){
   renderUsageSummary();
   $('setWindow').value=String(store.window);
   $('setMaxTokens').value=String(store.maxTokens);
+  $('setEffort').value=store.effort||'auto';
+  $('setPromptCache').checked=store.promptCache===true;
   $('setUserName').value=store.userName||'';
   $('setAppName').value=store.appName||'';
   $('settingsPanel').classList.add('open');
@@ -1800,7 +1890,9 @@ $('btnSaveSettings').addEventListener('click',()=>{
     .filter(r=>r[0]&&String(r[0]).trim())
     .map(r=>[String(r[0]).trim(), Number(r[1])||0, Number(r[2])||0]);
   store.window=Number($('setWindow').value);
-  store.maxTokens=Number($('setMaxTokens').value);
+  store.maxTokens=Number($('setMaxTokens').value)||store.maxTokens;
+  store.effort=$('setEffort').value;
+  store.promptCache=$('setPromptCache').checked;
   store.credits=store.credits||{};
   store.creditSetAt=store.creditSetAt||{};
   const creditUpdated=[];
@@ -1864,6 +1956,94 @@ $('knowledgeFile').addEventListener('change',async e=>{
 });
 
 /* ================= エクスポート / インポート ================= */
+/* バックアップに入れるアプリの設定（APIキー・残高・使用量は入れない） */
+const BACKUP_SETTING_KEYS=['window','maxTokens','effort','promptCache','helperModel','showMsgCost','fx','imageStripReal','imagePairForSingle','imageAutoCoord','imageSceneMode'];
+async function backupImage(im,label){
+  if(!im||!im.blob) return null;
+  const p=await prepareRefForSend({id:'backup',blob:im.blob,name:label});
+  return {name:im.name||label,data:await blobToDataUrl(p.blob)};
+}
+function backupImageToBlob(o){
+  const m=o&&typeof o.data==='string'&&o.data.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+  return m?base64ToBlob(m[2],m[1]):null;
+}
+/* withImages：友達とキャラ資料の画像も入れる（クリップボード用は文字だけ） */
+async function exportFullData(withImages){
+  const d=exportData();
+  d.version=4;
+  d.drawRooms=store.drawRooms||[];
+  d.settings={}; BACKUP_SETTING_KEYS.forEach(k=>{ if(store[k]!==undefined) d.settings[k]=store[k]; });
+  d.styleSettings=await imageDbGet('settings','styles').catch(()=>null);
+  const skipped=[];
+  d.guests=[];
+  for(const g of await loadGuests()){
+    const c=Object.assign({},g,{images:[null,null]});
+    if(withImages) for(const i of [0,1]){
+      try{ c.images[i]=await backupImage((g.images||[])[i],(g.name||'友達')+'の画像'); }catch(e){ skipped.push(g.name||'友達'); }
+    }
+    d.guests.push(c);
+  }
+  d.refImages={};
+  if(withImages) for(const id of IMAGE_REF_IDS){
+    try{ const o=await backupImage(await imageDbGet('images',id),IMAGE_REF_LABELS[id]); if(o) d.refImages[id]=o; }catch(e){ skipped.push(IMAGE_REF_LABELS[id]); }
+  }
+  return {data:d,skipped};
+}
+/* 会話以外のデータを戻す。今あるルーム・友達・資料画像は上書きしない */
+async function importExtras(data){
+  const done=[], failed=[];
+  if(Array.isArray(data.drawRooms)){
+    const ids=new Set(drawRooms().map(r=>r.id)); let n=0;
+    data.drawRooms.forEach(r=>{
+      if(!r||typeof r!=='object'||typeof r.id!=='string'||!Array.isArray(r.messages)||ids.has(r.id)) return;
+      r.messages=r.messages.filter(m=>m&&(m.role==='user'||m.role==='assistant'));
+      ids.add(r.id); drawRooms().push(r); n++;
+    });
+    fixDrawRoomModels(drawRooms());
+    if(n) done.push('お絵かきルーム'+n+'件');
+  }
+  if(Array.isArray(data.guests)){
+    try{
+      const cur=await loadGuests(); const ids=new Set(cur.map(g=>g.id)); let n=0, over=0;
+      for(const g of data.guests){
+        if(!g||typeof g.id!=='string'||ids.has(g.id)) continue;
+        if(cur.length+n>=MAX_GUESTS){ over++; continue; }
+        const imgs=[0,1].map(i=>{ const o=(g.images||[])[i], b=backupImageToBlob(o); return b?{blob:b,name:String(o.name||'画像')}:null; });
+        await imageDbPut('guests',{id:g.id,name:String(g.name||'友達'),memo:String(g.memo||''),fashion:String(g.fashion||''),images:imgs,created:Number(g.created)||Date.now(),updated:Date.now()});
+        ids.add(g.id); n++;
+      }
+      if(n) done.push('友達'+n+'人');
+      if(over) failed.push('友達'+over+'人（5人までのため）');
+    }catch(e){ failed.push('友達'); }
+  }
+  if(data.refImages&&typeof data.refImages==='object'){
+    try{
+      let n=0;
+      for(const id of IMAGE_REF_IDS){
+        const b=backupImageToBlob(data.refImages[id]);
+        if(!b||await imageDbGet('images',id)) continue;
+        await imageDbPut('images',{id,blob:b,name:String(data.refImages[id].name||IMAGE_REF_LABELS[id]),type:b.type,updated:Date.now()}); n++;
+      }
+      if(n) done.push('キャラ資料'+n+'枚');
+    }catch(e){ failed.push('キャラ資料'); }
+  }
+  const hasSet=data.settings&&typeof data.settings==='object', hasStyle=data.styleSettings&&typeof data.styleSettings==='object';
+  if((hasSet||hasStyle)&&await confirmDlg('体型メモ・ファッションの好み・スタイルなどの設定も、ファイルの内容に置き換える？\n（キャンセルすると、今の設定のままだよ）','設定も戻す')){
+    if(hasStyle){
+      try{
+        const st={id:'styles',updated:Date.now()};
+        Object.entries(data.styleSettings).forEach(([k,v])=>{ if(k!=='id'&&typeof v==='string') st[k]=v; });
+        await imageDbPut('settings',st);
+      }catch(e){ failed.push('スタイル設定'); }
+    }
+    if(hasSet){
+      BACKUP_SETTING_KEYS.forEach(k=>{ const v=data.settings[k]; if(v!==undefined&&(store[k]===undefined||typeof v===typeof store[k])) store[k]=v; });
+      migrate(store);
+    }
+    done.push('設定');
+  }
+  return {done,failed};
+}
 function exportData(){
   return {
     app:'pikoChat', version:3, exported:new Date().toISOString(),
@@ -1873,19 +2053,28 @@ function exportData(){
     userName:store.userName, appName:store.appName
   };
 }
-$('btnExport').addEventListener('click',()=>{
-  const data=exportData();
-  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+$('btnExport').addEventListener('click',async()=>{
+  const btn=$('btnExport'), label=btn.textContent;
+  btn.disabled=true; btn.textContent='バックアップを準備中…';
+  let blob, skipped;
+  try{
+    const r=await exportFullData(true); skipped=r.skipped;
+    blob=new Blob([JSON.stringify(r.data)],{type:'application/json'});
+  }catch(err){ toast('バックアップを作れませんでした：'+err.message); return; }
+  finally{ btn.disabled=false; btn.textContent=label; }
+  if(!await confirmDlg('バックアップの準備ができたよ（'+genFormatMB(blob.size)+'）。\n会話・お絵かきルーム・設定・友達・キャラ資料が入ってるよ。\n\n生成したイラストの画像とAPIキーは入らないから、大事なイラストは写真に保存してね。'+(skipped.length?'\n\n⚠️ 読み込めなかった画像：'+skipped.join('、'):''),'保存する')) return;
   const a=document.createElement('a');
   a.href=URL.createObjectURL(blob);
   const d=new Date(), pad=n=>String(n).padStart(2,'0');
   a.download='pikoChat_'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'.json';
-  a.click(); URL.revokeObjectURL(a.href);
-  toast('エクスポートしました');
+  a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  toast('バックアップを書き出しました');
 });
 $('btnExportClipboard').addEventListener('click',async()=>{
-  const data=exportData();
-  const text=JSON.stringify(data,null,2);
+  let text;
+  try{ text=JSON.stringify((await exportFullData(false)).data); }
+  catch(err){ toast('バックアップを作れませんでした：'+err.message); return; }
+  if(!await confirmDlg('バックアップの文字データをコピーする？\n友達とキャラ資料の画像は入らないよ（画像も残したい時は、上の「バックアップを保存」を使ってね）。','コピーする')) return;
   try{
     if(navigator.clipboard && navigator.clipboard.writeText){
       await navigator.clipboard.writeText(text);
@@ -1950,8 +2139,10 @@ $('importFile').addEventListener('change',async e=>{
             content: typeof m.content==='string' ? m.content : String(m.content??''),
             ts: Number(m.ts)||undefined,
             usedModel: typeof m.usedModel==='string' ? m.usedModel : undefined,
-             imageId: typeof m.imageId==='string' ? m.imageId : undefined,
-            cost: (m.cost&&typeof m.cost==='object') ? {inTok:Number(m.cost.inTok)||0,outTok:Number(m.cost.outTok)||0,usd:typeof m.cost.usd==='number'?m.cost.usd:null,image:!!m.cost.image,estimated:!!m.cost.estimated} : undefined
+            failed: m.failed===true?true:undefined,
+            note: typeof m.note==='string' ? m.note : undefined,
+            imageId: typeof m.imageId==='string' ? m.imageId : undefined,
+            cost: (m.cost&&typeof m.cost==='object') ? {inTok:Number(m.cost.inTok)||0,outTok:Number(m.cost.outTok)||0,usd:typeof m.cost.usd==='number'?m.cost.usd:null,image:!!m.cost.image,estimated:!!m.cost.estimated,cacheR:Number(m.cost.cacheR)||undefined} : undefined
           }))
       }));
     data.threads=clean;
@@ -1986,7 +2177,11 @@ $('importFile').addEventListener('change',async e=>{
     const def=defaultCharacter();
     store.model=def.model; store.aiName=def.name; store.system=def.system; store.knowledge=def.knowledge;
     save(); renderThreads(); renderHeader(); renderChat();
-    toast('インポートしました');
+    const ex=await importExtras(data);
+    save();
+    if($('settingsPanel').classList.contains('open')) openSettings();
+    if(ex.failed.length) await confirmDlg('読み込んだよ。\n\n⚠️ 戻せなかったもの：'+ex.failed.join('、'),'わかった');
+    else toast('読み込みました'+(ex.done.length?'（'+ex.done.join('・')+'も戻したよ）':''));
   }catch(err){ toast('読み込み失敗: '+err.message); }
 });
 
@@ -2365,6 +2560,7 @@ function openImageGenerate(){
   if(typeof expandUndoText!=='undefined'){ expandUndoText=null; $('btnUndoExpand').style.display='none'; }
   setCoordDraft('');
   $('imageAutoCoord').checked=store.imageAutoCoord!==false;
+  $('helperModel').value=store.helperModel;
   $('imageSceneMode').value=SCENE_MODE_LABELS[store.imageSceneMode]?store.imageSceneMode:'auto';
   $('imagePairForSingle').checked=store.imagePairForSingle===true;
   $('imageStripReal').checked=store.imageStripReal!==false;
@@ -3266,6 +3462,7 @@ $('btnClearImageForm').addEventListener('click',async()=>{
   $('imagePrompt').focus();
   toast('クリアしました');
 });
+$('helperModel').addEventListener('change',()=>{ store.helperModel=$('helperModel').value; save(); });
 $('imageAutoCoord').addEventListener('change',()=>{ store.imageAutoCoord=$('imageAutoCoord').checked; save(); });
 $('imageSceneMode').addEventListener('change',()=>{ store.imageSceneMode=$('imageSceneMode').value; save(); });
 function setCoordDraft(text){
@@ -3443,7 +3640,6 @@ const startupCharacter=characterForThread(currentThread());
 if(!keyOf(splitModel(effectiveModel(currentThread())).pid) || !startupCharacter.system || !startupCharacter.system.trim()){ setTimeout(openSettings,300); }
 
 /* ================= お絵かきチャット（Responses API＋画像生成ツール） ================= */
-const DRAW_CHAT_DEFAULT_MODEL='gpt-5-mini';
 const DRAW_IMAGE_MODELS=[
   ['gpt-image-2.5-flare','GPT Image 2.5 Flare（速い・おすすめ）'],
   ['gpt-image-2.5-sunburst','GPT Image 2.5 Sunburst（細かい修正向き）'],
@@ -3880,7 +4076,7 @@ async function sendDrawMessage(){
   }catch(err){
     const r2=drawRoomById(roomId);
     if(r2){
-      r2.messages.push({role:'assistant',text:err.safety?err.message:'うまく送れなかったよ：'+err.message,ts:Date.now(),cost:err.cost||null});
+      r2.messages.push({role:'assistant',text:err.safety?err.message:'うまく送れなかったよ：'+err.message+(modelEndHint(r2.chatModel)?'\n⚠️ '+modelEndHint(r2.chatModel)+'（右上の⚙️から変えられるよ）':''),ts:Date.now(),cost:err.cost||null});
       r2.updated=Date.now(); save();
     }
   }finally{
@@ -4059,7 +4255,7 @@ $('btnGenCopyToolPrompt').addEventListener('click',async()=>{
 
 /* ================= ほかのAI用に変換（汎用プロンプト・PixAIタグ） ================= */
 const CONVERT_CLAUDE_MODEL='claude-haiku-5-5';
-const CONVERT_OPENAI_MODEL='gpt-5-mini';
+const CONVERT_OPENAI_MODEL='gpt-6.1-terra';
 const PIXAI_SECTIONS=[['composition','構図・人数'],['outfit','服装'],['pose','ポーズ・表情'],['background','背景・場所'],['mood','雰囲気・光']];
 let convertBusy=false;
 
@@ -4121,10 +4317,11 @@ async function runConvert(record){
     try{
       const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{
         'Content-Type':'application/json','x-api-key':claudeKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-        body:JSON.stringify({model:CONVERT_CLAUDE_MODEL,max_tokens:2000,messages:[{role:'user',content:[
+        body:JSON.stringify({model:CONVERT_CLAUDE_MODEL,max_tokens:8000,messages:[{role:'user',content:[
           {type:'image',source:{type:'base64',media_type:'image/jpeg',data:b64}},{type:'text',text:instr}]}]})});
       const data=await res.json().catch(()=>({}));
       if(!res.ok) throw new Error((data.error&&data.error.message)||('HTTP '+res.status));
+      if(data.stop_reason==='max_tokens') throw new Error('変換結果が途中で切れちゃったよ。もう一度試してみてね');
       const text=(data.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('');
       const result=parseConvertJson(text);
       const ui=Number(data.usage&&data.usage.input_tokens)||0, uo=Number(data.usage&&data.usage.output_tokens)||0;
@@ -4248,19 +4445,20 @@ $('btnGenBuildToolPrompt').addEventListener('click',async()=>{
 
 /* ================= おまかせコーデ ================= */
 async function callCheapLLM(text,maxTokens){
-  maxTokens=maxTokens||4000;
+  maxTokens=maxTokens||8000;
+  const helper=HELPER_MODELS.includes(store.helperModel)?store.helperModel:HELPER_MODELS[0];
   const claudeKey=keyOf('anthropic'), openaiKey=keyOf('openai');
   let lastErr=null;
   if(claudeKey){
     try{
       const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{
         'Content-Type':'application/json','x-api-key':claudeKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-        body:JSON.stringify({model:CONVERT_CLAUDE_MODEL,max_tokens:maxTokens,messages:[{role:'user',content:text}]})});
+        body:JSON.stringify({model:helper,max_tokens:maxTokens,messages:[{role:'user',content:text}]})});
       const data=await res.json().catch(()=>({}));
       if(!res.ok) throw new Error((data.error&&data.error.message)||('HTTP '+res.status));
       const out=(data.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('');
       const ui=Number(data.usage&&data.usage.input_tokens)||0, uo=Number(data.usage&&data.usage.output_tokens)||0;
-      return {text:out,truncated:data.stop_reason==='max_tokens',usd:calcUsd('anthropic::'+CONVERT_CLAUDE_MODEL,ui,uo)||0,inTok:ui,outTok:uo,prov:'anthropic',model:CONVERT_CLAUDE_MODEL};
+      return {text:out,truncated:data.stop_reason==='max_tokens',usd:calcUsd('anthropic::'+helper,ui,uo)||0,inTok:ui,outTok:uo,prov:'anthropic',model:helper};
     }catch(e){ lastErr=e; }
   }
   if(openaiKey){
