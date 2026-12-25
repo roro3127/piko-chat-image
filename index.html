@@ -241,6 +241,20 @@ header .title .model{font-size:11px;color:var(--sub)}
 #genViewerImg{width:100%;max-height:60vh;object-fit:contain;border-radius:14px;background:var(--bg);display:block;margin-bottom:10px}
 #genViewerMeta{font-size:11px;color:var(--sub);line-height:1.6;margin-bottom:8px;white-space:pre-wrap}
 #genViewerPrompt{font-size:13px;line-height:1.7;background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:14px;white-space:pre-wrap;word-break:break-word}
+#imagePreviewLarge,#genViewerImg,.image-result,.extra-item img,#editBaseImg,#drawSeedImg{cursor:zoom-in}
+.zoom-hint{font-size:11px;color:var(--sub);text-align:center;margin:-4px 0 10px}
+/* 画像を大きく見る画面 */
+#zoomWrap{position:fixed;inset:0;z-index:45;background:#1d181b;display:none;overflow:hidden}
+#zoomWrap.open{display:block}
+#zoomStage{position:absolute;inset:0;touch-action:none;overflow:hidden;cursor:grab}
+#zoomImg{position:absolute;left:0;top:0;max-width:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;pointer-events:none}
+#zoomImg.anim{transition:left .2s ease-out,top .2s ease-out,width .2s ease-out,height .2s ease-out}
+.zoom-btn{position:absolute;top:calc(12px + env(safe-area-inset-top));height:44px;min-width:44px;padding:0 14px;border-radius:22px;background:rgba(255,255,255,.92);color:var(--text);font-size:14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+#zoomClose{right:12px;font-size:18px;padding:0}
+#zoomSave{left:12px}
+#zoomTip{position:absolute;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(0,0,0,.6);color:#fff;font-size:12px;padding:8px 14px;border-radius:16px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .3s}
+#zoomTip.show{opacity:1}
+@media (prefers-reduced-motion:reduce){#zoomImg.anim,#zoomTip{transition:none}}
 .chat-img-deleted{font-size:11px;color:var(--sub);margin-top:6px}
 .guest-card{background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px;box-shadow:var(--shadow)}
 .guest-card input[type=text],.guest-card textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);font-size:14px;outline:none;margin-bottom:8px}
@@ -756,6 +770,7 @@ header .title .model{font-size:11px;color:var(--sub)}
   </div>
   <div class="pbody">
     <img id="genViewerImg" alt="生成したイラスト">
+    <div class="zoom-hint">🔍 画像をタップすると大きく見られるよ</div>
     <div id="genViewerMeta"></div>
     <div id="genViewerPrompt"></div>
     <button class="btn" id="btnGenSave" type="button">📥 写真に保存</button>
@@ -788,6 +803,14 @@ header .title .model{font-size:11px;color:var(--sub)}
     <div id="remainRows"></div>
     <div class="note">概算です。正確な金額は各プロバイダーの管理画面で確認してね。単価表にないモデルは金額に含まれません。残高は設定画面で記入できます。</div>
   </div>
+</div>
+
+<!-- 画像を大きく見る -->
+<div id="zoomWrap" role="dialog" aria-modal="true" aria-label="画像を大きく見る">
+  <div id="zoomStage"><img id="zoomImg" alt="" draggable="false"></div>
+  <button type="button" class="zoom-btn" id="zoomSave">📥 保存</button>
+  <button type="button" class="zoom-btn" id="zoomClose" aria-label="閉じる">✕</button>
+  <div id="zoomTip">2本の指で拡大・ダブルタップでアップ</div>
 </div>
 
 <!-- 自前ダイアログ / トースト -->
@@ -1383,7 +1406,7 @@ function renderChat(){
         }
         const img=document.createElement('img');
         img.className='image-result'; img.alt='生成したイラスト';
-        img.src=URL.createObjectURL(record.blob);
+        img.src=URL.createObjectURL(record.blob); img.dataset.created=record.created||0;
         div.querySelector('.bubble').appendChild(img);
       }).catch(()=>{});
     }
@@ -3207,7 +3230,7 @@ $('btnGenerateImage').addEventListener('click',async()=>{
     latestGeneratedImageId=id;
     if(latestGeneratedObjectUrl) URL.revokeObjectURL(latestGeneratedObjectUrl);
     latestGeneratedObjectUrl=URL.createObjectURL(blob);
-    $('imagePreviewLarge').src=latestGeneratedObjectUrl;
+    $('imagePreviewLarge').src=latestGeneratedObjectUrl; $('imagePreviewLarge').dataset.created=Date.now();
     $('imagePreviewLarge').style.display='block';
     $('btnAddGeneratedToChat').style.display='block';
     $('btnEditGenerated').style.display='block';
@@ -3411,12 +3434,12 @@ function openGenViewer(r){
   $('btnGenDelete').textContent=lite?'🗑 プロンプトも削除':'🗑 このイラストを削除';
   $('genViewerPanel').classList.add('open');
 }
-$('btnGenSave').addEventListener('click',async()=>{
-  if(!genViewer.blob) return;
-  const d=new Date(genViewer.created||Date.now()), pad=n=>String(n).padStart(2,'0');
-  const name='piko_'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'_'+pad(d.getHours())+pad(d.getMinutes())+'.png';
+async function saveImageToPhotos(blob,created,failMsg){
+  const d=new Date(created||Date.now()), pad=n=>String(n).padStart(2,'0');
+  const ext=blob.type==='image/jpeg'?'.jpg':blob.type==='image/webp'?'.webp':'.png';
+  const name='piko_'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'_'+pad(d.getHours())+pad(d.getMinutes())+ext;
   try{
-    const file=new File([genViewer.blob],name,{type:genViewer.blob.type||'image/png'});
+    const file=new File([blob],name,{type:blob.type||'image/png'});
     if(navigator.canShare && navigator.canShare({files:[file]})){
       await navigator.share({files:[file]});
       return;
@@ -3424,8 +3447,138 @@ $('btnGenSave').addEventListener('click',async()=>{
   }catch(err){
     if(err && err.name==='AbortError') return; /* 共有画面を閉じただけ */
   }
-  toast('画像を長押しして「"写真"に追加」で保存してね');
+  toast(failMsg);
+}
+$('btnGenSave').addEventListener('click',()=>{
+  if(genViewer.blob) saveImageToPhotos(genViewer.blob,genViewer.created,'画像を長押しして「"写真"に追加」で保存してね');
 });
+/* ---- 画像を大きく見る（指で拡大・移動） ----
+   拡大は画像の大きさそのものを変える（transformだとiPhoneでぼやけることがあるため） */
+const ZOOM_MAX=6, ZOOM_TAP=2.5;
+const zoom={open:false,blob:null,url:null,created:0,token:0,w:0,h:0,s:1,x:0,y:0,pts:new Map(),g:null,moved:0,downAt:0,multi:false,lastTap:null,tipTimer:0,back:null};
+function zoomFit(){ /* 画面に収まる大きさ */
+  const st=$('zoomStage'), im=$('zoomImg'), nw=im.naturalWidth||1, nh=im.naturalHeight||1;
+  const k=Math.min(st.clientWidth/nw,st.clientHeight/nh);
+  zoom.w=nw*k; zoom.h=nh*k;
+}
+function zoomDraw(anim){
+  const st=$('zoomStage'), im=$('zoomImg'), W=st.clientWidth, H=st.clientHeight, w=zoom.w*zoom.s, h=zoom.h*zoom.s;
+  /* 画面より小さい向きは真ん中、大きい向きは端で止める */
+  zoom.x=w<=W?(W-w)/2:Math.min(0,Math.max(W-w,zoom.x));
+  zoom.y=h<=H?(H-h)/2:Math.min(0,Math.max(H-h,zoom.y));
+  im.classList.toggle('anim',!!anim);
+  im.style.width=w+'px'; im.style.height=h+'px'; im.style.left=zoom.x+'px'; im.style.top=zoom.y+'px';
+}
+/* 画面上の点(px,py)を動かさずに倍率を変える */
+function zoomTo(scale,px,py,anim){
+  const ns=Math.min(ZOOM_MAX,Math.max(1,scale)), k=ns/zoom.s;
+  zoom.x=px-(px-zoom.x)*k; zoom.y=py-(py-zoom.y)*k; zoom.s=ns;
+  zoomDraw(anim);
+}
+function openZoom(src,opts){
+  opts=opts||{};
+  if(!src) return;
+  closeZoom();
+  const token=++zoom.token, im=$('zoomImg');
+  zoom.open=true; zoom.created=opts.created||0; zoom.s=1; zoom.x=0; zoom.y=0; zoom.back=document.activeElement;
+  $('zoomSave').style.display='none';
+  im.style.visibility='hidden';
+  $('zoomWrap').classList.add('open');
+  $('zoomClose').focus({preventScroll:true});
+  /* 元の画面が描き直されても消えないように、画像を手元に持っておく */
+  fetch(src).then(r=>r.blob()).then(b=>{
+    if(token!==zoom.token||!zoom.open) return;
+    zoom.blob=b; zoom.url=URL.createObjectURL(b);
+    im.onload=()=>{
+      if(token!==zoom.token) return;
+      zoomFit(); zoomDraw(false); im.style.visibility='';
+      if(opts.save!==false) $('zoomSave').style.display='';
+      $('zoomTip').classList.add('show');
+      zoom.tipTimer=setTimeout(()=>$('zoomTip').classList.remove('show'),2500);
+    };
+    im.onerror=()=>{ if(token===zoom.token){ closeZoom(); toast('画像を開けなかったよ'); } };
+    im.src=zoom.url;
+  }).catch(()=>{ if(token===zoom.token){ closeZoom(); toast('画像を開けなかったよ'); } });
+}
+function closeZoom(){
+  if(!zoom.open) return;
+  zoom.open=false; zoom.token++;
+  clearTimeout(zoom.tipTimer); $('zoomTip').classList.remove('show');
+  $('zoomWrap').classList.remove('open');
+  const im=$('zoomImg'); im.onload=im.onerror=null; im.removeAttribute('src');
+  if(zoom.url) URL.revokeObjectURL(zoom.url);
+  zoom.url=null; zoom.blob=null; zoom.pts.clear(); zoom.g=null; zoom.lastTap=null; zoom.multi=false;
+  if(zoom.back&&zoom.back.isConnected&&zoom.back.focus) zoom.back.focus({preventScroll:true});
+  zoom.back=null;
+}
+/* 指の本数が変わるたびに、今の位置を基準にし直す */
+function zoomGestureStart(){
+  const p=[...zoom.pts.values()];
+  if(!p.length){ zoom.g=null; return; }
+  const a=p[0], b=p[1];
+  zoom.g=b?{two:true,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),mx:(a.x+b.x)/2,my:(a.y+b.y)/2,s:zoom.s,x:zoom.x,y:zoom.y}
+          :{two:false,mx:a.x,my:a.y,x:zoom.x,y:zoom.y};
+}
+(function(){
+  const st=$('zoomStage');
+  st.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='mouse'&&e.button!==0) return;
+    if(zoom.pts.size>=2) return;
+    if(!zoom.pts.size){ zoom.moved=0; zoom.downAt=Date.now(); zoom.multi=false; }
+    zoom.pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(zoom.pts.size>1) zoom.multi=true;
+    try{ st.setPointerCapture(e.pointerId); }catch(err){}
+    zoomGestureStart();
+  });
+  st.addEventListener('pointermove',e=>{
+    const p=zoom.pts.get(e.pointerId); if(!p||!zoom.g) return;
+    p.x=e.clientX; p.y=e.clientY;
+    const g=zoom.g, q=[...zoom.pts.values()];
+    if(g.two&&q[1]){
+      const mx=(q[0].x+q[1].x)/2, my=(q[0].y+q[1].y)/2;
+      zoom.s=Math.min(ZOOM_MAX,Math.max(1,g.s*Math.hypot(q[0].x-q[1].x,q[0].y-q[1].y)/g.d));
+      const k=zoom.s/g.s;
+      zoom.x=mx-(g.mx-g.x)*k; zoom.y=my-(g.my-g.y)*k;
+      zoomDraw(false);
+    }else{
+      zoom.moved=Math.max(zoom.moved,Math.hypot(q[0].x-g.mx,q[0].y-g.my));
+      if(zoom.moved<6&&!zoom.multi) return; /* タップの小さなぶれは動かさない */
+      zoom.x=g.x+q[0].x-g.mx; zoom.y=g.y+q[0].y-g.my;
+      zoomDraw(false);
+    }
+  });
+  const end=(e,cancel)=>{
+    if(!zoom.pts.delete(e.pointerId)) return;
+    zoomGestureStart();
+    if(zoom.pts.size) return;
+    const now=Date.now();
+    if(cancel||zoom.multi||zoom.moved>=10||now-zoom.downAt>300){ zoom.lastTap=null; return; }
+    const t=zoom.lastTap;
+    if(t&&now-t.at<350&&Math.hypot(e.clientX-t.x,e.clientY-t.y)<40){
+      zoom.lastTap=null;
+      if(zoom.s>1.05) zoomTo(1,e.clientX,e.clientY,true); else zoomTo(ZOOM_TAP,e.clientX,e.clientY,true);
+    }else zoom.lastTap={at:now,x:e.clientX,y:e.clientY};
+  };
+  st.addEventListener('pointerup',e=>end(e,false));
+  st.addEventListener('pointercancel',e=>end(e,true));
+  st.addEventListener('wheel',e=>{ e.preventDefault(); zoomTo(zoom.s*Math.exp(-e.deltaY*0.002),e.clientX,e.clientY,false); },{passive:false});
+  /* iPhoneの画面スクロールや全体の拡大と重ならないようにする */
+  ['touchmove','gesturestart','gesturechange'].forEach(n=>$('zoomWrap').addEventListener(n,e=>e.preventDefault(),{passive:false}));
+  $('zoomClose').addEventListener('click',closeZoom);
+  $('zoomSave').addEventListener('click',()=>{ if(zoom.blob) saveImageToPhotos(zoom.blob,zoom.created,'ここからは保存できないみたい。✕で戻って、画像を長押しして保存してね'); });
+  document.addEventListener('keydown',e=>{ if(zoom.open&&e.key==='Escape') closeZoom(); });
+  window.addEventListener('resize',()=>{ if(zoom.open&&zoom.url){ zoomFit(); zoomDraw(false); } });
+  /* どこの画像をタップしたら大きくするか */
+  document.addEventListener('click',e=>{
+    const im=e.target.closest&&e.target.closest('#imagePreviewLarge,#genViewerImg,.image-result,.extra-item img,#editBaseImg,#drawSeedImg');
+    if(!im||!im.getAttribute('src')) return;
+    const viewer=im.id==='genViewerImg', material=!!im.closest('.extra-item');
+    openZoom(im.src,{
+      created:viewer?genViewer.created:Number(im.dataset.created)||0,
+      save:!material&&!(viewer&&genViewerRecord&&genViewerRecord.lite)
+    });
+  });
+})();
 /* 元のプロンプト＋修正内容を、作り直しやコピーに使える1つの文章にする */
 function genReusablePrompt(r){
   const root=genRootPrompt(r);
